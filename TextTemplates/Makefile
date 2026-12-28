@@ -1,0 +1,54 @@
+# Portable Makefile for TextTemplates — works on macOS (clang++) and
+# Linux/Docker (g++). Each topic directory in cpp/ has its own Makefile.
+
+CXX_STD := -std=c++17
+CXXFLAGS := $(CXX_STD) -Wall -Wextra -Werror
+
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+    CXX ?= clang++
+else
+    CXX ?= g++
+endif
+
+TARGET := TextTemplates
+SRC := TextTemplates.cpp
+
+# Third-party: inja (jinja-like templates — stdlib has NOTHING close to
+# Go's text/template) + its dependency nlohmann/json. Both are single
+# release headers fetched with curl into deps/ (gitignored). inja's
+# single_include is vendored-ready; nlohmann uses the release asset.
+DEP_DIR := deps
+DEP_JSON := $(DEP_DIR)/nlohmann/json.hpp
+DEP_INJA := $(DEP_DIR)/inja/inja.hpp
+JSON_URL := https://github.com/nlohmann/json/releases/download/v3.11.3/json.hpp
+INJA_URL := https://raw.githubusercontent.com/pantor/inja/v3.4.0/single_include/inja/inja.hpp
+DEP_INC := -isystem $(DEP_DIR)
+
+.PHONY: all run test clean deps clean-deps
+
+all: $(TARGET)
+
+$(DEP_JSON):
+	@mkdir -p $(DEP_DIR)/nlohmann
+	curl -sL --fail -o $@ $(JSON_URL)
+
+$(DEP_INJA): $(DEP_JSON)
+	@mkdir -p $(DEP_DIR)/inja
+	curl -sL --fail -o $@ $(INJA_URL)
+
+deps: $(DEP_INJA)
+
+$(TARGET): $(SRC) $(DEP_INJA)
+	$(CXX) $(CXXFLAGS) $(DEP_INC) -o $@ $< $(LDLIBS)
+
+run: $(TARGET)
+	./$(TARGET) $(ARGS)
+
+test: run
+
+clean:
+	rm -f $(TARGET)
+
+clean-deps:
+	rm -rf $(DEP_DIR)

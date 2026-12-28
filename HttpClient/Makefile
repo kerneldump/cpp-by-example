@@ -1,0 +1,54 @@
+# Portable Makefile for HttpClient — works on macOS (clang++) and
+# Linux/Docker (g++). Each topic directory in cpp/ has its own Makefile.
+# Copy this template for new topics; change HttpClient only (see cpp/README.md).
+
+CXX_STD := -std=c++17
+CXXFLAGS := $(CXX_STD) -Wall -Wextra -Werror
+
+# Pick a compiler per platform: clang++ is native on macOS, g++ on Linux.
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
+    CXX ?= clang++
+else
+    CXX ?= g++
+endif
+
+TARGET := HttpClient
+SRC := HttpClient.cpp
+
+# Extra link flags: cpp-httplib uses threads internally (plain HTTP
+# needs no OpenSSL; see the .cpp for the HTTPS story).
+LDLIBS := -pthread
+
+# Third-party dependency: cpp-httplib (MIT, single header) — the C++
+# stdlib has no HTTP client. `make deps` clones it once; deps/ is
+# gitignored. -isystem exempts the vendor header from -Wall -Wextra.
+DEP_DIR := deps
+DEP_NAME := httplib
+DEP_URL := https://github.com/yhirose/cpp-httplib
+DEP_TAG := v0.16.0
+DEP_INC := -isystem $(DEP_DIR)/$(DEP_NAME)
+
+.PHONY: all run test clean deps clean-deps
+
+all: $(TARGET)
+
+$(DEP_DIR)/$(DEP_NAME):
+	@mkdir -p $(DEP_DIR)
+	git clone -q --depth 1 --branch $(DEP_TAG) $(DEP_URL) $@
+
+deps: $(DEP_DIR)/$(DEP_NAME)
+
+$(TARGET): $(SRC) $(DEP_DIR)/$(DEP_NAME)
+	$(CXX) $(CXXFLAGS) $(DEP_INC) -o $@ $< $(LDLIBS)
+
+# Build and execute — this is the "test" for these examples.
+# Pass command-line arguments with ARGS, e.g. make run ARGS="foo bar"
+run: $(TARGET)
+	./$(TARGET) $(ARGS)
+
+# Alias for run, so `make test` works too.
+test: run
+
+clean:
+	rm -f $(TARGET)

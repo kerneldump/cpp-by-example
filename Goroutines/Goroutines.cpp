@@ -1,0 +1,53 @@
+// GOROUTINES — the gobyexample "Goroutines" page (go worker(id) + wait).
+
+// THE most important culture shock in this whole port. Go's `go f()`:
+//   - starts a GOROUTINE: ~2KB stack, grows on demand, cost ~100ns
+//   - multiplexed by the Go RUNTIME onto OS threads (M:N scheduling)
+//   - blocking a goroutine (channel, sleep) parks it; the thread runs
+//     the next goroutine. A million concurrent goroutines is normal.
+//
+// C++ stdlib's answer: std::thread — a raw 1:1 OS thread. ~1-8MB
+// stack, ~10µs to start, the OS scheduler does the multiplexing, and
+// NOTHING pauses one thread to run another cooperatively. Ten thousand
+// std::threads is a red alert; ten thousand goroutines is a Tuesday.
+#include <chrono>
+#include <iostream>
+#include <thread>
+#include <vector>
+
+void worker(int id) {
+    std::cout << "hello from goroutine " << id << std::endl;
+    // Go's example sleeps briefly so the main goroutine doesn't exit
+    // first; here that's handled properly with join() — see below.
+}
+
+int main() {
+    // Go:   for i := 1; i <= 5; i++ { go worker(i) }
+    //       wg.Add(5); ... wg.Wait()
+    // C++:  collect the threads, join them all. std::thread IS the
+    // WaitGroup-lite: the destructor of a joinable thread CALLS
+    // std::terminate — you literally cannot forget to join safely
+    // (the "errors are values" philosophy in reverse: forgetting is
+    // fatal, Go's forgotten Wait just deadlocks).
+    std::vector<std::thread> workers;
+    for (int i = 1; i <= 5; ++i)
+        workers.emplace_back(worker, i);   // go worker(i)
+
+    // Go's wg.Wait() == join every thread: main BLOCKS until each has
+    // returned. join() also establishes happens-before: everything the
+    // worker printed is visible after it (Go's memory model same).
+    for (auto& t : workers) t.join();
+
+    std::cout << "all workers done" << std::endl;
+
+    // Output ORDER varies run to run (both languages: true concurrency,
+    // no schedule guarantees) — unlike the Go book's printed output,
+    // which just happened to come out ordered that day.
+    //
+    // What you'd ACTUALLY use instead of raw threads in C++: a thread
+    // POOL (fixed workers + a task queue — channels topic has the
+    // queue; one std::thread per task doesn't scale like `go` does),
+    // or C++20 std::execution (the big rewrite, still landing).
+    // "goroutine" has no C++ translation; "worker thread on a pooled
+    // executor" is the honest phrase.
+}

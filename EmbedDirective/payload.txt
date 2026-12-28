@@ -1,0 +1,1 @@
+This file stands in for Go's //go:embed payload.

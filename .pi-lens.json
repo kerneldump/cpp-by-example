@@ -1,0 +1,13 @@
+{
+  "ignore": [
+    "Makefile",
+    "deps/**"
+  ],
+  "rules": {
+    "cpp-no-printf": {
+      "ignorePaths": [
+        "StringFormatting/**"
+      ]
+    }
+  }
+}

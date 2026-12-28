@@ -1,0 +1,24 @@
+# Topic binaries. A binary is identified structurally: it sits exactly
+# two levels down (cpp/<Topic>/<binary>) and has NO extension. New
+# topics are covered automatically — nothing to forget.
+#
+# NOTE: core.ignorecase=true in this repo's git config (shared folder
+# with macOS), so case-based patterns like [A-Z]* are unreliable here;
+# match by structure, not by case.
+/*/*
+!/*/
+!/*/*/
+!/*/*.*
+!/*/Makefile
+
+# gobyexample/ is the vendored Go reference (author will delete it once
+# all topics are ported — keep it out of history).
+gobyexample/
+
+# Third-party dependencies fetched by `make deps` (any depth)
+deps/
+
+# Odds and ends
+*.o
+*.dSYM/
+.DS_Store

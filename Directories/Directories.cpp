@@ -1,0 +1,63 @@
+// This example walks DIRECTORIES: create temp dirs/files, write, read,
+// stat, list, remove — the gobyexample "Directories" page (os.MkdirTemp,
+// os.CreateTemp, os.ReadFile...).
+
+// Good news story: most of Go's os.* file helpers landed in the C++
+// stdlib in C++17 as <filesystem>. The last mile (real temp files) is
+// still POSIX — noted below.
+#include <cstdio>          // std::tmpnam's honest alternative is mkdtemp (POSIX)
+#include <filesystem>      // the C++17 answer to Go's os + path/filepath
+#include <fstream>
+#include <iostream>
+
+namespace fs = std::filesystem;
+
+int main() {
+    // Go:   base, _ := os.MkdirTemp("", "dir")
+    // std::filesystem has NO MkdirTemp — temp names are POSIX:
+    char tmpl[] = "/tmp/dir-XXXXXX";            // mkdtemp mutates this buffer
+    const char* base = ::mkdtemp(tmpl);         // Go's os.MkdirTemp in one call
+    std::cout << "created temp dir: " << base << std::endl;
+
+    // Go:   file, _ := os.CreateTemp(base, "file")
+    // No stdlib temp-file creator either; deterministic name inside the
+    // unique dir is the portable workaround (X is POSIX, like mkdtemp):
+    fs::path tempFile = fs::path(base) / "file-1";
+    { std::ofstream(tempFile) << "hello"; }     // Go: f.WriteString("hello")
+    std::cout << "created temp file: " << tempFile.string() << std::endl;
+
+    // Go:   os.WriteFile(path, []byte("hello world"), 0666)
+    { std::ofstream out{fs::path(base) / "test.txt"}; out << "hello world"; }
+    // (std::filesystem can CREATE, but "write bytes" is <fstream> —
+    // Go's one-liner os.WriteFile is still three lines in stdlib C++.)
+
+    // Go:   data, _ := os.ReadFile(path)  — os.ReadFile itself only
+    // arrives in C++23 (std::filesystem::read_file); until then:
+    std::ifstream r{fs::path(base) / "test.txt"};
+    std::string contents((std::istreambuf_iterator<char>(r)),
+                          std::istreambuf_iterator<char>());   // the infamous
+    std::cout << "read: " << contents << std::endl;             // slurp idiom
+
+    // Go:   info, _ := os.Stat(path); info.Size() / info.IsDir()
+    std::error_code ec;
+    auto size = fs::file_size(fs::path(base) / "test.txt", ec);
+    std::cout << "size: " << size << " bytes, is dir: "
+              << fs::is_directory(fs::path(base) / "test.txt") << std::endl;
+    // NOTE the error_code argument: without it, fs throws on missing
+    // files; with it, you get Go's (value, err) tuple style.
+
+    // Go:   entries, _ := os.ReadDir(base) — range over names
+    for (const auto& entry : fs::directory_iterator(base))
+        std::cout << "  " << entry.path().filename().string()
+                  << (entry.is_directory() ? "/" : "") << std::endl;
+
+    // Go:   os.Remove(file); os.RemoveAll(base)
+    fs::remove(tempFile);                       // Remove: one entry
+    fs::remove_all(base);                       // RemoveAll: recursive
+    std::cout << "removed " << base << ", exists: "
+              << fs::exists(base) << std::endl;
+
+    // C++ also has the ancient C pair tmpnam/tmpfile (cstdio) — tmpnam
+    // is unsafe (race: name→create gap); mkdtemp/mkstemp are the
+    // correct POSIX pair Go's helpers wrap. Same reason Go wraps them.
+}
