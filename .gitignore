@@ -1,5 +1,5 @@
 # Topic binaries. A binary is identified structurally: it sits exactly
-# two levels down (cpp/<Topic>/<binary>) and has NO extension. New
+# two levels down (<Topic>/<binary>) and has NO extension. New
 # topics are covered automatically — nothing to forget.
 #
 # NOTE: core.ignorecase=true in this repo's git config (shared folder
@@ -22,3 +22,6 @@ deps/
 *.o
 *.dSYM/
 .DS_Store
+
+# Site tool captured outputs (per-machine cache, see site/main.go)
+.site-cache/

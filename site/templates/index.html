@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C++ by Example</title>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <div id="intro">
+    <h2>C++ by Example</h2>
+    <p>
+      <em>C++ by Example</em> is a complete port of
+      <a href="https://gobyexample.com/">Go by Example</a> to modern C++
+      (C++17): all 85 topics, each a standalone directory with the example,
+      a portable Makefile, and a test target. Every example is annotated
+      for Go programmers &mdash; the comments speak in Go analogies.
+    </p>
+    <p>
+      Read the prose on the left, the code on the right, and press
+      <b>&#9654; Run</b> on any page to execute the example live.
+      Or from a terminal: <code>cd &lt;Topic&gt; &amp;&amp; make run</code>.
+    </p>
+    <ul>
+      {{range .Topics}}
+      <li><a href="/t/{{.Name}}">{{.Title}}</a></li>
+      {{end}}
+    </ul>
+    <p class="nav">
+      Port of Go by Example &copy; <a href="https://twitter.com/jarundel">John Arundel</a>
+      (CC BY 3.0) &middot; <a href="https://github.com/kerneldump/cpp-by-example">github.com/kerneldump/cpp-by-example</a>
+    </p>
+  </div>
+</body>
+</html>

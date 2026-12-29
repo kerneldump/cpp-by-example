@@ -35,7 +35,8 @@ access, once.
 cpp-by-example/
 ├── README.md
 ├── .gitignore
-└── HelloWorld/               <- one directory per topic, CamelCase
+├── site/                   <- local web server (Go): browse like gobyexample.com
+└── HelloWorld/             <- one directory per topic, CamelCase
     ├── HelloWorld.cpp        <- the example, self-contained
     └── Makefile              <- standalone build for this topic only
 ```
@@ -72,6 +73,38 @@ Key properties, kept uniform across all 85 Makefiles:
 - Topics using `std::thread` add `LDLIBS := -pthread`.
 - Third-party code is fetched into `deps/` (gitignored) at build time
   and included with `-isystem`, so vendor headers never trip `-Werror`.
+
+## Browsing in the browser
+
+`site/` is a small Go program that renders every topic in the browser,
+in the gobyexample.com style: `//` comment blocks become the prose
+column, code is syntax-highlighted with [chroma](https://github.com/alecthomas/chroma)
+(styled by gobyexample.com's own stylesheet), and each page carries a
+**▶ Run** button that rebuilds and executes the example, streaming its
+output into the program-output pane.
+
+```console
+$ cd site
+$ go run .            # then open http://127.0.0.1:8080
+```
+
+(Requires Go 1.25+ — chroma v2's minimum. Pin an older chroma in
+`site/go.mod` if you're stuck on an older toolchain.)
+
+How it works:
+
+- **Topic order** comes from the Topics table below — reorder the
+  README, the site follows. Single source of truth.
+- **Captured outputs** are cached per machine in `.site-cache/`
+  (gitignored) and refreshed whenever a topic's sources change; force a
+  full re-run with `go run . -regen`.
+- **Run always rebuilds** (`make clean test`): this folder may be
+  shared between a Mac and a Linux box, and a foreign-architecture
+  binary fails with a confusing shell error, not a clean one. Build
+  what you run.
+- **Server & signal topics** (TcpServer, HttpServer, Signals) render
+  their `--selftest` output and point to `make run` in a terminal for
+  the interactive experience.
 
 ## Topics
 
@@ -191,6 +224,7 @@ policy these examples follow:
 | [inja](https://github.com/pantor/inja) v3.4.0 | MIT | curl (single header) | TextTemplates |
 | [pugixml](https://github.com/zeux/pugixml) v1.14 | MIT | git clone + `-w`-compiled obj | Xml |
 | [crypto-algorithms](https://github.com/brainhub/SHA256Lib) sha256 (Brad Conte) | public domain | curl (two files) | Sha256Hashes |
+| [chroma](https://github.com/alecthomas/chroma) v2 | MIT | Go module | site/ syntax highlighting (Go tooling, not an example) |
 
 Dependencies are version-pinned and included via `-isystem` so vendor
 headers are exempt from `-Werror` while project code stays strict.
@@ -214,7 +248,9 @@ headers are exempt from `-Werror` while project code stays strict.
 This is a learning resource, deliberately kept small: no CMake, no
 Dockerfile, no CI, no test frameworks, no shared headers between
 topics. Each directory is a standalone artifact; treat them like the
-pages of a book, not modules of a codebase.
+pages of a book, not modules of a codebase. The one exception is
+`site/` — the browsing tool, written in Go, which is tooling rather
+than an example and is never built by any topic's Makefile.
 
 ## Attribution
 
