@@ -13,16 +13,10 @@
 #include <string>
 
 // Go:   func check(e error) { if e != nil { panic(e) } }
-// The gobyexample helper appears in EVERY file example; its C++
-// incarnation is the throw — the reason C++ code almost never has a
-// check() helper is that throwing IS the helper.
-[[noreturn]] void panic(const std::string& msg) {     // panic(v)
-    throw std::runtime_error(msg);                    // [[noreturn]] = the
-}                                                     //   compiler KNOWS this
-                                                      //   never returns (Go
-                                                      //   doesn't check that
-                                                      //   you know panics end
-                                                      //   the function)
+// `[[noreturn]]` tells the compiler control never resumes after `panic()`.
+[[noreturn]] void panic(const std::string& msg) {
+    throw std::runtime_error(msg);
+}
 void createFile(const std::string& path) {
     // Go:   _, err := os.Create(path); if err != nil { panic(err) }
     // Simulate the error path directly (a real create error here would
@@ -39,11 +33,10 @@ int main() {
     // THE idiom for batch programs: let panics fly, one catcher logs and
     // exits with context.
     try {
-        panic("a problem");               // panic("a problem") — Go prints:
-                                          //   panic: a problem   → exit 2
-                                          //   [stack trace]
-        // Everything below is UNREACHABLE, exactly as in Go where the
-        // os.Create lines never run:
+        // An uncaught Go `panic("a problem")` prints a stack trace and exits
+        // with status 2; here `try`/`catch` intercepts the unwind so `make test`
+        // can verify it cleanly. Code after `panic` is unreachable.
+        panic("a problem");
         createFile("/tmp/file");
     } catch (const std::runtime_error& e) {
         // The "recovered" print. Note we caught panic() AND would catch

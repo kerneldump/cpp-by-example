@@ -15,18 +15,18 @@
       {{if .HasNext}} &middot; <a href="/t/{{.Next.Name}}">{{.Next.Title}} &rarr;</a>{{end}}
     </p>
 
-    {{range .Segments}}
     <table>
+      {{range .Segments}}
       <tr>
         <td class="docs{{if not .Docs}} empty{{end}}">
-          {{range .Docs}}<p>{{.}}</p>{{end}}
+          {{.Docs}}
         </td>
         <td class="code{{if not .Code}} empty{{end}} leading">
           {{.Code}}
         </td>
       </tr>
+      {{end}}
     </table>
-    {{end}}
 
     <table>
       <tr>

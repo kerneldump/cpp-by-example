@@ -1,101 +1,75 @@
-// STRUCTS — the gobyexample "Structs" page: person{name,age},
-// positional/named literals, &person{...}, newPerson (escapes to heap),
-// value vs pointer mutation, anonymous struct.
-
-// C++ struct ≈ Go struct with the gloves off: methods live INSIDE,
-// no escaping (YOU allocate), and copies are deep-by-default (no
-// "value copy shares the map" footgun because there are no reference-
-// semantics members). The output formats mirror Go's {Bob 20} via
-// operator<< — the idiom fmt.Printf("%v") gets for free.
+// C++ structs group typed fields into records, much like Go's structs.
+// Unlike Go, C++ structs can declare member functions inline, default-copy
+// their fields deeply, and manage heap lifetime explicitly without escape
+// analysis.
 #include <iostream>
 #include <string>
 
-// Go:   type person struct { name string; age int }
-struct Person {                       // struct is PUBLIC by default
-    std::string name;                 // (class is private — the only
-    int age = 0;                      //  struct/class difference);
-                                      //  = 0 default = Go's zero value
-    // Go attaches methods OUTSIDE the type (func (p person) ...);
-    // C++ declares them inside. The Go-lookalike style keeps them out
-    // of THIS file's sight — see the Methods topic for the full story.
+// This `Person` struct type has `name` and `age` fields. Default member
+// initializers (`age = 0`) give omitted trailing fields a deterministic
+// zero value.
+struct Person {
+    std::string name;
+    int age = 0;
 };
 
-// Go's fmt.Println(person) → {Bob 20}: the stdlib-Go way is reflection;
-// the C++ way is an operator<< you write once per type (ADL finds it):
+// Go's `fmt.Println` formats structs via reflection; in C++ we provide
+// `operator<<` overloads for values and pointers to match `{Bob 20}` and
+// `&{Ann 40}`.
 std::ostream& operator<<(std::ostream& os, const Person& p) {
     return os << "{" << p.name << " " << p.age << "}";
 }
-std::ostream& operator<<(std::ostream& os, const Person* p) {   // &{Ann 40}
+std::ostream& operator<<(std::ostream& os, const Person* p) {
     return os << "&" << *p;
 }
 
-// Go:   func newPerson(name string) *person { p := person{...}; return &p }
-// Go's &p escapes p to the heap AUTOMATICALLY (escape analysis). C++'s
-// port must say the allocation out loud — and return its owner:
+// `newPerson` constructs a new `Person` on the heap. In Go, returning `&p`
+// escapes a local variable automatically; in C++, heap allocation must be
+// requested explicitly (and in production code, returned as `std::unique_ptr`).
 Person* newPerson(const std::string& name) {
-    Person* p = new Person{name, 42};  // new = heap, explicit; the Go
-    return p;                          // analog of "return &p". Production:
-}                                      // return std::make_unique<Person>(...)
-                                       // — see Pointers topic.
+    return new Person{name, 42};
+}
 
 int main() {
-    std::cout << Person{"Bob", 20} << std::endl;      // {Bob 20} —
-                                                       // positional init:
-                                                       // SAME as Go
-    // Go:   person{name: "Alice", age: 30}            — DESIGNATED
-    std::cout << Person{"Alice", 30}                  // initializers. The
-              << std::endl;                            // DESIGNATED form
-                                                       // Person{.name =
-    std::cout << Person{"Fred"}                        // "Alice", .age = 30}
-              << std::endl;                            // is C++20 ONLY:
-                                                       // clang accepts it
-                                                       // under -std=c++17
-    Person ann{"Ann", 40};                             // as an extension,
-    std::cout << &ann << std::endl;                    // GCC needs -std=
-                                                       // c++20 — this repo
-                                                       // is C++17, so:
-                                                       // positional init.
-                                                       // Omitted TRAILING
-                                                       // members ("Fred")
-                                                       // value-init: age=0
-                                                       // like Go's zero
-                                                       // value.
-                                                       // print the ADDRESS
-                                                       // of a real object —
-                                                       // &Person{...} on a
-                                                       // TEMPORARY is a
-                                                       // dangling (error in
-                                                       // strict compilers)
+    // Aggregate initialization fills fields positionally in C++17
+    // (C++20 adds `.name = "Alice"` designated initializers). Omitted
+    // trailing fields use their default initializer (`age = 0`).
+    std::cout << Person{"Bob", 20} << std::endl;
+    std::cout << Person{"Alice", 30} << std::endl;
+    std::cout << Person{"Fred"} << std::endl;
+
+    // An `&` prefix yields a pointer to an lvalue struct variable
+    // (C++ forbids taking the address of a temporary `&Person{...}`).
+    Person ann{"Ann", 40};
+    std::cout << &ann << std::endl;
+
+    // Heap-allocated structs constructed via `new` must be released with
+    // `delete` when owned via a raw pointer.
     Person* jon = newPerson("Jon");
-    std::cout << jon << std::endl;                     // &{Jon 42}
-    delete jon;                                        // Go never asks; C++
+    std::cout << jon << std::endl;
+    delete jon;
 
+    // Access struct fields with a dot.
     Person s{"Sean", 50};
-    std::cout << s.name << std::endl;                  // Sean — field access
-    s.age = 51;                                        // mutation: same
-    std::cout << s << std::endl;                       // {Sean 51}
+    std::cout << s.name << std::endl;
+    s.age = 51;
+    std::cout << s << std::endl;
 
-    Person* sp = &s;                                   // sp := &s — taking the
-    sp->age = 52;                                      // address of a LOCAL is
-    std::cout << sp->age << std::endl;                 // 52 — fine while it
-                                                       // lives; the difference
-                                                       // from Go is only WHEN
-                                                       // it dies (scope end,
-                                                       // not GC's say-so)
-    // Go:   dog := struct { name string; isGood bool }{"Rex", true}
-    // anonymous struct types: C++ needs a NAME (local struct — scoped to
-    // main, invisible outside — the closest port):
+    // Pointers to structs use `->` instead of Go's auto-dereferencing dot.
+    Person* sp = &s;
+    sp->age = 52;
+    std::cout << sp->age << std::endl;
+
+    // Where Go supports anonymous struct literals, idiomatic C++ declares
+    // a small function-local struct type.
     struct Dog { std::string name; bool isGood; };
     Dog dog{"Rex", true};
     std::cout << "{" << dog.name << " " << std::boolalpha << dog.isGood
-              << "}" << std::endl;                     // {Rex true}
+              << "}" << std::endl;
 
-    // The COPY semantics Go leaves ambiguous (struct with a map/slice
-    // field shares backing memory when copied!) don't exist here:
-    Person s2 = s;                                     // deep copy: string
-    s2.name = "Other";                                 // copies its buffer.
-    std::cout << s.name << " vs " << s2.name << std::endl;  // Sean vs Other
-    // (Go: copying a struct holding a map ALIASES the map. C++ can too —
-    //  raw pointer members — which is why "Rule of Zero: no owning raw
-    //  members" is the C++ law Go's GC enforces for you.)
+    // Struct assignment copies value members (such as `std::string` and
+    // `std::vector`) deeply rather than sharing backing storage.
+    Person s2 = s;
+    s2.name = "Other";
+    std::cout << s.name << " vs " << s2.name << std::endl;
 }

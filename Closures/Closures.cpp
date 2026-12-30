@@ -1,60 +1,51 @@
-// This example shows closures — functions that remember the variables
-// from where they were created. The gobyexample "Closures" page.
-//
-// Go closures capture free variables automatically. C++ lambdas must
-// DECLARE their captures in the [...] bracket; getting that bracket
-// right is the whole topic.
-
+// C++ supports anonymous functions (lambdas), which can form closures by
+// capturing variables from an enclosing scope. Unlike Go, where closures
+// capture free variables automatically, C++ lambdas declare their captures
+// explicitly in `[...]`.
 #include <functional>
 #include <iostream>
 #include <memory>
 
-// Go:   func intCounter() func() int {
-// Go returns a function; C++ returns any callable as a std::function
-// (a type-erased callable — think `func() int` as a first-class type).
+// `intCounter` returns a `std::function<int()>` holding a lambda that
+// captures `i` by value (`[i]`). Marking the lambda `mutable` lets each
+// closure mutate its own private copy of `i`.
 std::function<int()> intCounter() {
-    int i = 0;                    // captured by the lambda below
-    return [i]() mutable {        // `[i]` = capture a COPY of i.
-        return ++i;               // `mutable` lets the lambda modify its OWN
-    };                            // copy — each closure keeps its own counter.
-                                  // NOTE the Go difference: Go captures the
-                                  // VARIABLE; C++ by-value captures its VALUE.
-                                  // See nextIdMaker below for Go-exact sharing.
+    int i = 0;
+    return [i]() mutable {
+        return ++i;
+    };
 }
 
-// Go-exact SHARING: Go's closure captures the VARIABLE i — and the GC
-// ESCAPES it to the heap automatically (escape analysis), so it
-// outlives the enclosing function:
-//   func() int { i := 0; return func() int { i++; return i } }
-// C++ cannot return a reference to a local — that IS the dangling
-// trap — so the portable shape of "the closure OWNS its variable" is
-// a heap int behind a shared_ptr:
+// In Go, `func() int { i := 0; return func() int { i++; return i } }`
+// captures the variable `i` and escape analysis moves `i` to the heap so
+// it outlives the outer function. In C++, capturing a stack local by
+// reference (`[&i]`) and returning the lambda would leave a dangling
+// reference; wrapping the state in `std::shared_ptr` gives heap-backed
+// shared ownership.
 std::function<int()> nextIdMaker() {
-    auto i = std::make_shared<int>(0);  // shared so it outlives this scope!
-    return [i] {                        // captures the shared_ptr by value;
-        return ++(*i);                  // the int lives on the heap —
-    };                                  // every call mutates the ONE int.
-}                                       // DANGER: capturing a plain local by
-                                        // reference into a returned closure
-                                        // is undefined behavior in C++
-                                        // (dangling). Go's GC makes this
-                                        // safe; C++ makes YOU manage it.
+    auto i = std::make_shared<int>(0);
+    return [i] {
+        return ++(*i);
+    };
+}
 
 int main() {
-    // Go:   nextInt := intCounter(); fmt.Println(nextInt())
+    // Calling `intCounter` creates a fresh counter starting at 0; each call
+    // to `nextInt()` increments its captured state.
     auto nextInt = intCounter();
-    std::cout << nextInt() << std::endl;  // 1
-    std::cout << nextInt() << std::endl;  // 2
+    std::cout << nextInt() << std::endl;
+    std::cout << nextInt() << std::endl;
 
-    // Go:   nextId := nextIdMaker(); fmt.Println(nextId())
+    // A second closure backed by `std::shared_ptr` behaves the same way,
+    // and copies of `nextId` would share the same underlying `int`.
     auto nextId = nextIdMaker();
-    std::cout << nextId() << std::endl;   // 1
-    std::cout << nextId() << std::endl;   // 2
+    std::cout << nextId() << std::endl;
+    std::cout << nextId() << std::endl;
 
-    // Capture cheat sheet (the [...] in [](...) {...}):
-    //   []        capture nothing          (like a Go func with no free vars)
-    //   [x]       copy of x                (snapshot at lambda creation)
-    //   [&x]      reference to x           (shares, but x must outlive!)
-    //   [&]       reference to everything used
-    //   [=]       copy of everything used
+    // Common C++ lambda capture forms:
+    //   []     capture nothing
+    //   [x]    capture a copy of x
+    //   [&x]   capture x by reference (x must outlive the closure)
+    //   [=]    copy all referenced locals
+    //   [&]    reference all referenced locals
 }

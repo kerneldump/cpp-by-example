@@ -50,7 +50,7 @@ int main() {
     //  ≈ plus<int>(...) here.)
     std::cout << plus(1, 2) << std::endl;             // T = int
     std::cout << plus(1.5, 2.25) << std::endl;        // T = double
-    std::cout << plus<int>(1, 2) << std::endl;        // explicit type arg, like Go's Sum[int](...)
+    std::cout << plus<int>(1, 2) << std::endl;        // explicit, like Sum[int](...)
     // (plus<std::string> would COMPILE-FAIL at instantiation: the
     // static_assert below is our stand-in for a Go constraint — and
     // that's the lesson: constraints reject the wrong types with YOUR

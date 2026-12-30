@@ -34,36 +34,42 @@ class Timer {                                   // time.NewTimer(d) port
             fired_ = !cv_.wait_until(lk, deadline_, [this] { return cancel_; });
         });
     }
-    bool wait() {                                // <-timer.C
-        joinOnce();                              //  (join = receive: both
-        std::lock_guard<std::mutex> lk(m_);      //   "block until the event")
-        return fired_;                           // DIVERGENCE from Go: a
-    }                                            //  receive on a STOPPED
-                                                 //  timer's t.C blocks
-                                                 //  FOREVER in Go; join
-                                                 //  can't, so wait()
-                                                 //  ANSWERS instead
-    bool stop() {                                // stop2 := timer2.Stop()
+    // `wait()` joins the timer thread (`<-timer.C`). Unlike Go, where
+    // receiving from a stopped timer's channel blocks forever, `wait()`
+    // unblocks and returns `false` if `stop()` cancelled the timer first.
+    bool wait() {
+        joinOnce();
+        std::lock_guard<std::mutex> lk(m_);
+        return fired_;
+    }
+
+    // `stop()` cancels the timer if it hasn't fired yet (`timer.Stop()`).
+    // `std::call_once` ensures `wait()` and `stop()` never race two `join()`
+    // calls on the same `std::thread`.
+    bool stop() {
         std::unique_lock<std::mutex> lk(m_);
-        if (fired_ || stopped_) return false;    // LOST the race (or a
-        stopped_ = true;                         //  second Stop: Go too
-        cancel_ = true;                          //  returns false)
+        if (fired_ || stopped_) return false;
+        stopped_ = true;
+        cancel_ = true;
         cv_.notify_all();
         lk.unlock();
-        joinOnce();                              // join UNDER CALL_ONCE:
-        return true;                             //  wait() and stop() may
-    }                                            //  join the same thread_;
-  private:                                       //  two joins racing on
-    std::mutex m_;                               //  one std::thread is UB
+        joinOnce();
+        return true;
+    }
+
+  private:
+    std::mutex m_;
     std::condition_variable cv_;
     std::thread thread_;
     std::once_flag joinFlag_;
     steady_clock::time_point deadline_;
     bool fired_ = false;
-    bool cancel_ = false;                        // READ by the predicate
-    bool stopped_ = false;                       //  (was WRITE-only dead
-    void joinOnce() {                            //   weight before)
-        std::call_once(joinFlag_, [this] { if (thread_.joinable()) thread_.join(); });
+    bool cancel_ = false;
+    bool stopped_ = false;
+    void joinOnce() {
+        std::call_once(joinFlag_, [this] {
+            if (thread_.joinable()) thread_.join();
+        });
     }
   public:
     ~Timer() {
@@ -84,12 +90,12 @@ int main() {
     // Go:   timer2 := time.NewTimer(time.Second)
     //       go func() { <-timer2.C; fmt.Println("Timer 2 fired") }()
     //       stop2 := timer2.Stop()
-    Timer timer2(milliseconds(100));             // Go used 1s; 100ms makes
-    bool stop2 = timer2.stop();                   //  the RACE tight enough
-    if (stop2) {                                  //  to be worth teaching:
-        std::cout << "Timer 2 stopped" << std::endl;   // the usual outcome
-    }                                             //  (Stop is called ns after
-    std::this_thread::sleep_for(seconds(1));      //   NewTimer — we win)
+    Timer timer2(milliseconds(100));
+    bool stop2 = timer2.stop();
+    if (stop2) {
+        std::cout << "Timer 2 stopped" << std::endl;
+    }
+    std::this_thread::sleep_for(seconds(1));
     // In Go, `<-timer2.C` in the goroutine + immediate Stop() has a
     // documented race: if the timer fires FIRST, stop2 == false and
     // "Timer 2 fired" prints. Same here — flip the 100ms to 0ms and run

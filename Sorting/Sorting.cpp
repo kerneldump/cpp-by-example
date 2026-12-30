@@ -22,13 +22,11 @@ void print(const std::string& label, const std::vector<T>& v) {   // [a b c]
 
 int main() {
     // Go:   strs := []string{"c", "a", "b"};  slices.Sort(strs)
+    // `std::sort` takes a half-open iterator range `[first, last)`, making
+    // full-container sorts and sub-range sorts use the exact same API.
     std::vector<std::string> strs{"c", "a", "b"};
-    std::sort(strs.begin(), strs.end());         // sort the RANGE [first,
-    print("Strings:", strs);                     // Strings: [a b c]   last) —
-                                                 // Go sorts the whole slice;
-                                                 // C++ sorts a half-open
-                                                 // range: same call, and
-                                                 // sorting s[1:] is free
+    std::sort(strs.begin(), strs.end());
+    print("Strings:", strs);
     // Go:   ints := []int{7, 2, 4};  slices.Sort(ints)
     std::vector<int> ints{7, 2, 4};
     std::sort(ints.begin(), ints.end());
@@ -47,10 +45,8 @@ int main() {
     // in 1998 BECAUSE iterators made "the range" the universal unit.
     // That design choice pays out here: partial sorts need no new API.
     std::vector<int> big{5, 4, 3, 2, 1};
-    std::sort(big.begin() + 1, big.begin() + 4); // sort ONLY positions 1..3
-    print("partial:", big);                       // [5 2 3 4 1] — the range
-                                                 // idea Go never needed to
-                                                 // expose
+    std::sort(big.begin() + 1, big.begin() + 4); // sort indices 1..3 only
+    print("partial:", big);                      // [5 2 3 4 1]
     // Stability, both languages: default sort does NOT preserve equal
     // elements' original order. Need it? Go: slices.SortStableFunc;
     // C++: std::stable_sort (same call shape; O(n log n) with extra

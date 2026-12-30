@@ -41,7 +41,9 @@ public:
         return it == values_.end() ? nullptr : &it->second;   // ctx.Value(k)
     }
 
-    void setTimeout(std::chrono::milliseconds d) { deadline_ = std::chrono::steady_clock::now() + d; }
+    void setTimeout(std::chrono::milliseconds d) {
+        deadline_ = std::chrono::steady_clock::now() + d;
+    }
 
 private:
     std::atomic<bool> cancelled_{false};

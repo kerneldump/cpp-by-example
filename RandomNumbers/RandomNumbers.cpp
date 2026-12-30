@@ -20,7 +20,7 @@ int main() {
     // picks (Go's v1 used a similar lagged generator; v2 moved to PCG).
     // Seed it from the clock or random_device (hardware/OS entropy):
     std::mt19937 gen(static_cast<unsigned>(
-        std::chrono::steady_clock::now().time_since_epoch().count()));   // rand.Seed now
+        std::chrono::steady_clock::now().time_since_epoch().count()));
 
     // Go:   fmt.Print(rand.IntN(100), ",")   — IntN = uniform in [0, n)
     // C++:  uniform_int_distribution is INCLUSIVE [a, b] — so (0, 99).
@@ -39,7 +39,7 @@ int main() {
     // THE POINT OF THE PAGE: same seed → same sequence.
     // Go v2: r2 := rand.New(rand.NewPCG(42, 1024)); r3 same seed → same pair.
     std::mt19937 gen2(42), gen3(42);         // identical seeds (NewPCG(42,·))
-    std::cout << d100(gen2) << "," << d100(gen2) << std::endl;   // e.g. "51,92" (libc++)
+    std::cout << d100(gen2) << "," << d100(gen2) << std::endl;  // e.g. "51,92" (libc++)
     std::cout << d100(gen3) << "," << d100(gen3) << std::endl;   // same pair ✓
     // (Subtle C++ portability trap: ISO C++ standardizes mt19937's bit
     //  stream — gen2() yields identical uint32s everywhere — bit-for-bit,

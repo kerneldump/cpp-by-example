@@ -32,23 +32,14 @@ std::string hexString(const std::string& s) {          // %x on a string
 int main() {
     Point p{1, 2};
 
-    // ---- the reflection verbs printf CAN'T do ----
-    // Go: fmt.Printf("struct1: %v\n", p)  → {1 2}
-    std::printf("struct1: {%d %d}\n", p.x, p.y);       // no %v: NAME the
-    // Go: fmt.Printf("struct2: %+v\n", p) → {x:1 y:2}  fields. C++ has no
-    std::printf("struct2: {x:%d y:%d}\n", p.x, p.y);   // reflection (C++26
-    // Go: fmt.Printf("struct3: %#v\n", p) → main.point{x:1, y:2}
+    // Go's reflection verbs (`%v`, `%+v`, `%#v`, `%T`, `%t`) have no `printf`
+    // equivalent because C++ lacks runtime type introspection (`typeid().name()`
+    // returns ABI-mangled names). Format struct fields explicitly instead.
+    std::printf("struct1: {%d %d}\n", p.x, p.y);
+    std::printf("struct2: {x:%d y:%d}\n", p.x, p.y);
     std::printf("struct3: Point{x:%d, y:%d}\n", p.x, p.y);
-    // Go: fmt.Printf("type: %T\n", p)     → main.point
-    std::printf("type: %s\n", "Point");                // no %T either —
-    // Go: fmt.Printf("bool: %t\n", true)  → true      // typeid().name() is
-    std::cout << "bool: " << std::boolalpha << true << std::endl;  // mangled;
-                                                   // demangling is a libc
-                                                   // extension (abi::__cxa_
-                                                   // demangle). Lesson: the
-                                                   // verbs Go added on TOP
-                                                   // of printf are exactly
-                                                   // the ones C++ lacks.
+    std::printf("type: %s\n", "Point");
+    std::cout << "bool: " << std::boolalpha << true << std::endl;
 
     // ---- the verbs printf HAS (identical to Go) ----
     std::printf("int: %d\n", 123);                 // 123
@@ -73,13 +64,12 @@ int main() {
     std::printf("width4: |%6s|%6s|\n", "foo", "b");      // |   foo|     b|
     std::printf("width5: |%-6s|%-6s|\n", "foo", "b");    // |foo   |b     |
 
-    // ---- Sprintf / Fprintf ----
+    // `snprintf` corresponds to `fmt.Sprintf` with an explicit destination
+    // buffer bound, and `fprintf(stderr, ...)` mirrors `fmt.Fprintf(os.Stderr, ...)`.
     char buf[64];
-    std::snprintf(buf, sizeof buf, "sprintf: a %s", "string");  // Sprintf's
-    std::cout << buf << std::endl;                    // buffer+size = the
-                                                      // safety Go removed
-    std::fprintf(stderr, "io: an %s\n", "error");     // Fprintf(os.Stderr,…)
-    // (stderr: same FILE* in both; redirected by `2>&1` identically)
+    std::snprintf(buf, sizeof buf, "sprintf: a %s", "string");
+    std::cout << buf << std::endl;
+    std::fprintf(stderr, "io: an %s\n", "error");
 
     // The 2021-era way, if you can require C++20: std::format (<format>;
     // gcc 13+/clang 14+) — {} placeholders, type-SAFE (compile-time

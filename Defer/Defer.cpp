@@ -45,7 +45,8 @@ std::ofstream createFile(const std::string& path) {
 
 int main() {
     std::string path = tmpPath("defer.txt");
-    ScopeGuard unlinkGuard{[&path] { std::remove(path.c_str()); }};  // runs last, after close
+    // Declared first, so this guard runs last — removing the file after `closeGuard`.
+    ScopeGuard unlinkGuard{[&path] { std::remove(path.c_str()); }};
 
     std::ofstream f = createFile(path);
 
@@ -62,8 +63,12 @@ int main() {
     // GO'S OTHER DEFER LESSON: multiple defers run LIFO —
     // defer A(); defer B()  prints B then A. ScopeGuards in one scope
     // destroy in REVERSE declaration order — identical LIFO:
-    ScopeGuard guardA{[] { std::cout << "guardA (declared 1st, runs 2nd)" << std::endl; }};
-    ScopeGuard guardB{[] { std::cout << "guardB (declared 2nd, runs 1st)" << std::endl; }};
+    ScopeGuard guardA{[] {
+        std::cout << "guardA (declared 1st, runs 2nd)" << std::endl;
+    }};
+    ScopeGuard guardB{[] {
+        std::cout << "guardB (declared 2nd, runs 1st)" << std::endl;
+    }};
 
     // Unwinding at the closing }: guardB, guardA, closeGuard (each
     // guard destructs in reverse of its declaration — so closeGuard,

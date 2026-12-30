@@ -28,28 +28,27 @@ Rune decodeRune(const std::string& s, size_t i) {
     // (RuneError, 1). v1 checked lead-byte prefixes + continuation BITS
     // only, so 0xC0 0x80 “decoded” to U+0000 and 0xED 0xA0 0x80 “worked”
     // — the exact class of bug UTF-8 security reviews exist for.
-    if ((b & 0xE0) == 0xC0 && cont(1)) {          // 2-byte (C0/C1 leads are
-        char32_t cp = (static_cast<char32_t>(b & 0x1F) << 6) |
-                       static_cast<char32_t>(static_cast<unsigned char>(s[i + 1]) & 0x3F);
-        if (cp >= 0x80) return {cp, 2};       // else: OVERLONG (C0 80 → U+0000)
+    auto ubyte = [&](size_t k) -> char32_t {
+        return static_cast<char32_t>(static_cast<unsigned char>(s[i + k]) & 0x3F);
+    };
+    if ((b & 0xE0) == 0xC0 && cont(1)) {          // 2-byte sequence
+        char32_t cp = (static_cast<char32_t>(b & 0x1F) << 6) | ubyte(1);
+        if (cp >= 0x80) return {cp, 2};           // reject overlong (e.g. C0 80)
         return {0xFFFD, 1};
     }
-    if ((b & 0xF0) == 0xE0 && cont(1) && cont(2)) {      // 3-byte — THE
-        char32_t cp = (static_cast<char32_t>(b & 0x0F) << 12) |                 // UTF-8
-                      (static_cast<char32_t>(static_cast<unsigned char>(s[i + 1]) & 0x3F) << 6) |
-                       static_cast<char32_t>(static_cast<unsigned char>(s[i + 2]) & 0x3F);
-        if (cp >= 0x800 && (cp < 0xD800 || cp > 0xDFFF))  // overlong AND the
-            return {cp, 3};                     //  surrogates D800–DFFF out;
-        return {0xFFFD, 1};                     //   Go rejects both outright
+    if ((b & 0xF0) == 0xE0 && cont(1) && cont(2)) {      // 3-byte sequence
+        char32_t cp = (static_cast<char32_t>(b & 0x0F) << 12) |
+                      (ubyte(1) << 6) | ubyte(2);
+        if (cp >= 0x800 && (cp < 0xD800 || cp > 0xDFFF)) // reject overlong & surrogates
+            return {cp, 3};
+        return {0xFFFD, 1};
     }
-    if ((b & 0xF8) == 0xF0 && cont(1) && cont(2) && cont(3)) {   // 4-byte
-        char32_t cp = (static_cast<char32_t>(b & 0x07) << 18) |                 // the one
-                      (static_cast<char32_t>(static_cast<unsigned char>(s[i + 1]) & 0x3F) << 12) |
-                      (static_cast<char32_t>(static_cast<unsigned char>(s[i + 2]) & 0x3F) << 6) |
-                       static_cast<char32_t>(static_cast<unsigned char>(s[i + 3]) & 0x3F);
-        if (cp >= 0x10000 && cp <= 0x10FFFF)    // reject overlong AND past-EOF:
-            return {cp, 4};                     //  v1 “decoded” F7 BF BF BF
-        return {0xFFFD, 1};                     //   as U+1FFFFF — no.
+    if ((b & 0xF8) == 0xF0 && cont(1) && cont(2) && cont(3)) {   // 4-byte sequence
+        char32_t cp = (static_cast<char32_t>(b & 0x07) << 18) |
+                      (ubyte(1) << 12) | (ubyte(2) << 6) | ubyte(3);
+        if (cp >= 0x10000 && cp <= 0x10FFFF)      // reject overlong & >U+10FFFF
+            return {cp, 4};
+        return {0xFFFD, 1};
     }
     return {0xFFFD, 1};                                              // bad rune
 }

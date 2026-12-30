@@ -19,7 +19,7 @@ auto p = [](const std::string& label, auto&& value) {   // generic lambda
 }  // namespace
 
 int main() {
-    std::cout << std::boolalpha;                  // print true/false like Go's fmt.Println
+    std::cout << std::boolalpha;                  // print true/false like Go
     // Go:   s.Contains("test", "es")           → true
     std::string t = "test";
     p("Contains:  ", t.find("es") != std::string::npos);
@@ -98,8 +98,10 @@ int main() {
     // Go:   s.ToLower("TEST") / s.ToUpper("test")
     {
         std::string up = "test", low = "TEST";
-        for (char& c : up) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        for (char& c : low) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        for (char& c : up)
+            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        for (char& c : low)
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
         p("ToLower:   ", low);                    // test
         p("ToUpper:   ", up);                     // TEST
         // THE CAVEAT strings.ToLower never earns: this is ASCII/locale

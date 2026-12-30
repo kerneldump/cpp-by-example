@@ -37,11 +37,15 @@ int main(int argc, char* argv[]) {
     try {
         auto results = options.parse(argc, argv);
 
-        if (results.count("help")) { std::cout << options.help() << std::endl; return 0; }
+        if (results.count("help")) {
+            std::cout << options.help() << std::endl;
+            return 0;
+        }
 
         std::cout << "word: " << results["word"].as<std::string>() << std::endl;
         std::cout << "numb: " << results["numb"].as<int>() << std::endl;
-        std::cout << "bool: " << std::boolalpha << results["bool"].as<bool>() << std::endl;
+        std::cout << std::boolalpha
+                  << "bool: " << results["bool"].as<bool>() << std::endl;
 
         // Go:   fmt.Println("non-flag arguments:", flag.NArg())
         // Guard with count(): with NO positional args cxxopts leaves

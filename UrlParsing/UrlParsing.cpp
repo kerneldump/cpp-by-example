@@ -67,7 +67,9 @@ URL parseURL(const std::string& s) {
 }
 
 // Go's u.User.Username() / u.User.Password():
-std::string username(const URL& u) { return u.userinfo.substr(0, u.userinfo.find(':')); }
+std::string username(const URL& u) {
+    return u.userinfo.substr(0, u.userinfo.find(':'));
+}
 std::string password(const URL& u) {
     auto c = u.userinfo.find(':');
     return c == std::string::npos ? "" : u.userinfo.substr(c + 1);

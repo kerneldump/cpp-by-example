@@ -71,11 +71,10 @@ type Topic struct {
 	HasPrev, HasNext bool
 }
 
-// Segment is one prose+code row: a run of // comment lines becomes
-// Docs (a slice of paragraphs), a run of code lines becomes Code
-// (chroma-highlighted HTML).
+// Segment is one row of the page: the prose that sits directly above a
+// run of code (left column) and that code (right column).
 type Segment struct {
-	Docs []string      // paragraphs of prose (HTML-escaped by template)
+	Docs template.HTML // rendered prose: reflowed <p> paragraphs + <pre> snippets
 	Code template.HTML // chroma output; empty for docs-only segments
 }
 
@@ -123,25 +122,65 @@ func readTopics() []Topic {
 
 // ---------------------------------------------------------------- parsing
 
+// hasTrailingComment reports whether a non-comment C++ line carries an
+// end-of-line `//` comment outside string literals.
+func hasTrailingComment(codeLine string) bool {
+	inStr := false
+	escaped := false
+	for i := 0; i < len(codeLine); i++ {
+		c := codeLine[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if c == '\\' && inStr {
+			escaped = true
+			continue
+		}
+		if c == '"' {
+			inStr = !inStr
+			continue
+		}
+		if !inStr && c == '/' && i+1 < len(codeLine) && codeLine[i+1] == '/' {
+			return true
+		}
+	}
+	return false
+}
+
+// isCommentedCode detects a commented-out C++ statement sitting directly
+// inside a code block (e.g. `// std::cout << *dangling;  // UB`).
+func isCommentedCode(text string) bool {
+	t := strings.TrimSpace(text)
+	if strings.Contains(t, " //") || strings.HasPrefix(t, "//") || strings.HasPrefix(t, "^") {
+		return true
+	}
+	return strings.HasSuffix(t, ";") && strings.ContainsAny(t, "()={}<>")
+}
+
 // splitSegments implements the gobyexample content model on C++:
-// consecutive `//` lines are the prose (comment runs), everything else
-// is highlighted code. Inline trailing comments stay in the code run —
-// chroma styles them for free.
+//
+//   - Only FULL-LINE `//` comments become prose, and prose is paired with
+//     the code that follows it, so each explanation and its code share
+//     one row.
+//   - A comment-only line directly under a code line that continues an
+//     end-of-line comment (or is commented-out code) stays in the code
+//     column instead of leaking into the prose.
+//   - Trailing comments on code lines stay in the code (chroma styles them).
 func splitSegments(src string) []Segment {
-	lines := strings.Split(src, "\n")
+	lines := strings.Split(strings.ReplaceAll(src, "\t", "    "), "\n")
 	var segs []Segment
 	var docsBuf, codeBuf []string
+	lastCodeIndent := 0
+	lastHadTrailing := false
+	attached := false // previous line was code (or a comment attached to code)
 
 	flush := func() {
-		docsJoined := strings.Join(docsBuf, "\n")
 		code := trimBlankLines(codeBuf)
-		if docsJoined != "" || len(code) > 0 {
+		docs := renderDocs(docsBuf)
+		if docs != "" || len(code) > 0 {
 			var s Segment
-			for _, para := range strings.Split(strings.TrimSpace(docsJoined), "\n\n") {
-				if p := strings.TrimSpace(para); p != "" {
-					s.Docs = append(s.Docs, p)
-				}
-			}
+			s.Docs = docs
 			if len(code) > 0 {
 				s.Code = highlight(strings.Join(code, "\n"))
 			}
@@ -150,19 +189,42 @@ func splitSegments(src string) []Segment {
 		docsBuf, codeBuf = nil, nil
 	}
 
-	for _, l := range lines {
-		if strings.HasPrefix(strings.TrimSpace(l), "//") {
+	for _, raw := range lines {
+		l := strings.TrimRight(raw, " \r")
+		trimmed := strings.TrimLeft(l, " ")
+		indent := len(l) - len(trimmed)
+		switch {
+		case trimmed == "":
+			if len(codeBuf) > 0 {
+				codeBuf = append(codeBuf, "")
+			} else if len(docsBuf) > 0 {
+				docsBuf = append(docsBuf, "") // paragraph break
+			}
+			attached = false
+			lastHadTrailing = false
+		case strings.HasPrefix(trimmed, "//"):
+			text := strings.TrimPrefix(trimmed, "//")
+			text = strings.TrimPrefix(text, " ")
+			if attached && len(codeBuf) > 0 &&
+				(indent > lastCodeIndent+4 || (lastHadTrailing && indent >= 12) || isCommentedCode(text)) {
+				codeBuf = append(codeBuf, l)
+				lastHadTrailing = true
+				continue
+			}
 			if len(codeBuf) > 0 {
 				flush()
 			}
-			docsBuf = append(docsBuf, strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(l), "//"), " "))
-		} else {
-			if len(docsBuf) > 0 {
-				flush()
+			if text == "" {
+				text = "\x00" // bare `//` line: paragraph break inside a block
 			}
-			if strings.TrimSpace(l) != "" || len(codeBuf) > 0 { // drop leading blanks only
-				codeBuf = append(codeBuf, strings.TrimRight(l, " \t"))
-			}
+			docsBuf = append(docsBuf, text)
+			attached = false
+			lastHadTrailing = false
+		default:
+			codeBuf = append(codeBuf, l)
+			lastCodeIndent = indent
+			lastHadTrailing = hasTrailingComment(trimmed)
+			attached = true
 		}
 	}
 	flush()
@@ -177,6 +239,162 @@ func trimBlankLines(lines []string) []string {
 		lines = lines[:len(lines)-1]
 	}
 	return lines
+}
+
+var (
+	// backtickRE matches `inline code` spans in prose (applied after escaping).
+	backtickRE   = regexp.MustCompile("`([^`]+)`")
+	bulletItemRE = regexp.MustCompile(`^\s*([-*•]|\d{1,2}\.)\s+(.*)$`)
+)
+
+func formatInline(s string) string {
+	esc := template.HTMLEscapeString(s)
+	return backtickRE.ReplaceAllString(esc, "<code>$1</code>")
+}
+
+// renderDocs turns raw comment text into reflowed HTML blocks:
+//   - consecutive plain lines are REFLOWED into one <p> (source hard
+//     wraps become spaces, so the browser wraps cleanly to the column);
+//   - "Go: ..." lines render as compact, soft-wrapping reference blocks;
+//   - "- ..." / "1. ..." lines render as reflowed <ul>/<ol> lists;
+//   - 2+-space indented tables/diagrams render in a soft-wrapping <pre>.
+func renderDocs(lines []string) template.HTML {
+	var b strings.Builder
+	var para, pre, goRef, heading []string
+	var listItems []string
+	listOrdered := false
+	listBaseIndent := 0
+
+	flushPara := func() {
+		if len(para) > 0 {
+			b.WriteString("<p>" + formatInline(strings.Join(para, " ")) + "</p>")
+			para = nil
+		}
+	}
+	flushHeading := func() {
+		if len(heading) > 0 {
+			joined := strings.Join(heading, " ")
+			if strings.HasPrefix(joined, "Go:") {
+				rest := strings.TrimSpace(strings.TrimPrefix(joined, "Go:"))
+				b.WriteString(`<pre class="doc-go">Go: ` + template.HTMLEscapeString(rest) + "</pre>")
+			} else {
+				b.WriteString(`<p class="doc-heading">` + formatInline(joined) + "</p>")
+			}
+			heading = nil
+		}
+	}
+	flushGoRef := func() {
+		if len(goRef) > 0 {
+			b.WriteString(`<pre class="doc-go">` + template.HTMLEscapeString(strings.Join(goRef, "\n")) + "</pre>")
+			goRef = nil
+		}
+	}
+	flushList := func() {
+		if len(listItems) > 0 {
+			tag := "ul"
+			if listOrdered {
+				tag = "ol"
+			}
+			b.WriteString("<" + tag + ">")
+			for _, item := range listItems {
+				b.WriteString("<li>" + formatInline(item) + "</li>")
+			}
+			b.WriteString("</" + tag + ">")
+			listItems = nil
+		}
+	}
+	flushPre := func() {
+		if len(pre) > 0 {
+			minIndent := -1
+			for _, p := range pre {
+				if n := len(p) - len(strings.TrimLeft(p, " ")); minIndent < 0 || n < minIndent {
+					minIndent = n
+				}
+			}
+			for i := range pre {
+				pre[i] = pre[i][minIndent:]
+			}
+			b.WriteString(`<pre class="doc-pre">` + template.HTMLEscapeString(strings.Join(pre, "\n")) + "</pre>")
+			pre = nil
+		}
+	}
+	flushAll := func() {
+		flushHeading()
+		flushPara()
+		flushGoRef()
+		flushList()
+		flushPre()
+	}
+
+	for _, l := range lines {
+		if l == "" || l == "\x00" {
+			flushAll()
+			continue
+		}
+		trimmedLine := strings.TrimSpace(l)
+		if strings.HasPrefix(trimmedLine, "----") {
+			flushPara()
+			flushGoRef()
+			flushList()
+			flushPre()
+			if clean := strings.TrimSpace(strings.Trim(trimmedLine, "-")); clean != "" {
+				heading = append(heading, clean)
+			}
+			continue
+		}
+		flushHeading()
+
+		leadSpaces := len(l) - len(strings.TrimLeft(l, " "))
+
+		// Continuation of an active "Go:" reference snippet (indented 4+ spaces).
+		if len(goRef) > 0 && leadSpaces >= 4 {
+			goRef = append(goRef, "    "+strings.TrimSpace(l))
+			continue
+		}
+		flushGoRef()
+
+		if strings.HasPrefix(l, "Go:") {
+			flushAll()
+			rest := strings.TrimSpace(strings.TrimPrefix(l, "Go:"))
+			goRef = append(goRef, "Go: "+rest)
+			continue
+		}
+
+		if m := bulletItemRE.FindStringSubmatch(l); m != nil {
+			ordered := m[1][len(m[1])-1] == '.'
+			// Only start a new ordered list on "1." so wrapped years like
+			// "1989. This file..." at column 0 never become <ol> items.
+			if !ordered || len(listItems) > 0 || m[1] == "1." {
+				flushPara()
+				flushPre()
+				if len(listItems) > 0 && ordered != listOrdered {
+					flushList()
+				}
+				if len(listItems) == 0 {
+					listOrdered = ordered
+					listBaseIndent = leadSpaces
+				}
+				listItems = append(listItems, strings.TrimSpace(m[2]))
+				continue
+			}
+		}
+		if len(listItems) > 0 && leadSpaces > listBaseIndent {
+			listItems[len(listItems)-1] += " " + strings.TrimSpace(l)
+			continue
+		}
+		flushList()
+
+		if leadSpaces >= 2 {
+			flushPara()
+			pre = append(pre, l)
+			continue
+		}
+
+		flushPre()
+		para = append(para, strings.TrimSpace(l))
+	}
+	flushAll()
+	return template.HTML(b.String())
 }
 
 // ---------------------------------------------------------------- chroma

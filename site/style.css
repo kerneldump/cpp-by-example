@@ -65,13 +65,15 @@ h2 a {
   text-decoration: none;
 }
 div.example {
-  width: 995px;
-  max-width: calc(100% - 24px);
+  width: 1160px;
+  max-width: calc(100% - 32px);
   margin-left: auto;
   margin-right: auto;
   margin-bottom: 120px;
 }
 div.example table {
+  width: 100%;
+  table-layout: fixed;
   margin-top: 15px;
   margin-bottom: 20px;
 }
@@ -104,18 +106,18 @@ td.docs {
   max-width: 420px;
   min-width: 420px;
   min-height: 5px;
+  box-sizing: border-box;
+  padding-right: 20px;
   vertical-align: top;
   text-align: left;
 }
 td.docs p {
-  padding-right: 5px;
   padding-top: 5px;
-  padding-bottom: 15px;
+  padding-bottom: 12px;
 }
 td.code {
-  width: 575px;
-  max-width: 575px;
-  min-width: 575px;
+  width: 740px;
+  box-sizing: border-box;
   padding-top: 5px;
   padding-right: 5px;
   padding-left: 5px;
@@ -235,17 +237,46 @@ body .c1 { color: #808080 }  /* Comment.Single */
 /* ---- C++ by Example additions ---- */
 
 /* code panes: chroma's <pre class="chroma"> inherits td.code's
-   background; give it breathing room and let long lines scroll */
+   background; 13px monospace fits ~90 columns inside 740px without
+   clipping or horizontal scrollbars */
 td.code pre.chroma {
-  padding: 6px 10px 10px 10px;
+  font-size: 13px;
+  line-height: 18px;
+  padding: 6px 10px 8px 10px;
   overflow-x: auto;
   margin: 0;
 }
-td.docs p { white-space: pre-wrap; }         /* keep our comment line breaks */
-td.docs p code, .docs code {                 /* inline `code` in prose */
-  font-family: 'Menlo', 'Consolas', monospace; font-size: 13px;
-  background: #f0f0f0; padding: 0 3px;
+td.code pre.chroma code {
+  font-size: inherit;
+  line-height: inherit;
 }
+td.docs p code, td.docs li code, .docs code {
+  font-family: 'Menlo', 'Consolas', monospace; font-size: 13px;
+  background: #f0f0f0; padding: 1px 4px; border-radius: 2px;
+}
+td.docs p.doc-heading {
+  font-weight: bold;
+  padding-bottom: 6px;
+}
+td.docs ul, td.docs ol {
+  padding-left: 20px;
+  padding-top: 2px;
+  padding-bottom: 12px;
+}
+td.docs ul { list-style: disc; }
+td.docs ol { list-style: decimal; }
+td.docs li { padding-bottom: 5px; }
+td.docs pre.doc-go, td.docs pre.doc-pre {
+  line-height: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  background: #f6f6f6;
+  border-left: 2px solid #d0d0d0;
+  padding: 5px 8px;
+  margin: 4px 0 12px 0;
+}
+td.docs pre.doc-go { font-size: 12px; }
+td.docs pre.doc-pre { font-size: 11px; line-height: 15px; }
 
 /* prev / index / next strip under the title */
 p.nav {
@@ -266,7 +297,11 @@ pre.output { min-height: 24px; }
 pre.output .err { color: #b00020; }
 
 @media (prefers-color-scheme: dark) {
-  td.docs p code, .docs code { background: #282828; }
+  td.docs p code, td.docs li code, .docs code { background: #282828; }
+  td.docs pre.doc-go, td.docs pre.doc-pre {
+    background: #252525;
+    border-left-color: #484848;
+  }
   p.nav a { color: #e4e4e4; }
   button.run { background: #4a3a6b; }
   button.run:hover { background: #63508c; }

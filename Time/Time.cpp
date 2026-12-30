@@ -35,11 +35,10 @@ std::string fmtTime(time_point<system_clock, nanoseconds> t) {
     char buf[64];
     std::strftime(buf, sizeof buf, "%Y-%m-%d %H:%M:%S", &tm);
     char out[128];
+    // Subtract durations before calling `.count()` so chrono converts units
+    // automatically rather than subtracting raw nanosecond and second integers.
     std::snprintf(out, sizeof out, "%s.%09lld +0000 UTC", buf,
-                  static_cast<long long>((ns - secs).count()));  // DURATION
-                 //  subtraction THEN count — subtracting the raw counts
-                 //  (1.7e18 - 1.7e9) would print garbage; the units live
-                 //  in the TYPE, and ignoring that is chrono bug #1
+                  static_cast<long long>((ns - secs).count()));
     return out;
 }
 // p := fmt.Println (the page's alias):
@@ -83,16 +82,12 @@ int main() {
     //  time.Time without a zone is ill-defined; C++ time_t is naive-until-
     //  you-decode, which is where half of production timezone bugs live.)
 
-    // ---- comparisons (Go's before/after/equal — one real trap) ----
+    // `time_point` compares at full clock precision, matching Go's `Before`,
+    // `After`, and `Equal`.
     std::cout << std::boolalpha;
-    p(then < now);                                 // then.Before(now)
-    p(then > now);                                 // then.After(now)
-    p(then == now);                                // then.Equal(now) —
-                                                   //  time_point compares
-                                                   //  EXACTLY (ns); Go's
-                                                   //  Equal does too, and
-                                                   //  == compares the WALL
-                                                   //  (monotonic clock too)
+    p(then < now);
+    p(then > now);
+    p(then == now);
 
     // ---- Sub → Duration ----
     auto diff = now - then;                        // diff := now.Sub(then)
@@ -105,15 +100,12 @@ int main() {
     std::printf("%.17g\n", diffNs / 3'600'000'000'000.0);   // diff.Hours()
     std::printf("%.17g\n", diffNs / 60'000'000'000.0);      // diff.Minutes()
     std::printf("%.17g\n", diffNs / 1'000'000'000.0);       // diff.Seconds()
-    p(diffNs);                                     // diff.Nanoseconds() — int64
-                                                   //  (Go's Duration IS int64
-                                                   //  ns; 292-year overflow
-                                                   //  BOTH languages share)
+    // Both Go's `time.Duration` and 64-bit `chrono::nanoseconds` span ~292 years.
+    p(diffNs);                                     // diff.Nanoseconds()
 
-    // ---- Add(±diff) — Go: then.Add(diff), then.Add(-diff) ----
-    p(fmtTime(then + diff));                       // == now, to the ns
-    p(fmtTime(then - diff));                       // 2009 minus 16 years ≈
-                                                   //  1993 (Go: same)
+    // Go:   then.Add(diff) / then.Add(-diff)
+    p(fmtTime(then + diff));                       // == now
+    p(fmtTime(then - diff));                       // 2009 minus diff
 
     // Honest ledger vs Go's time package (this is the WORST stdlib gap
     // so far — table of what C++17 simply does not have):

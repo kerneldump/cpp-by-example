@@ -39,7 +39,8 @@ int main() {
 
     // Go:   value, ok := os.LookupEnv("KEY1")
     auto [v1, ok1] = lookupEnv("KEY1");
-    std::cout << "KEY1 lookup: " << v1 << ", exists: " << std::boolalpha << ok1 << std::endl;
+    std::cout << std::boolalpha
+              << "KEY1 lookup: " << v1 << ", exists: " << ok1 << std::endl;
 
     // Go:   value, ok := os.LookupEnv("KEY2")  — unset
     auto [v2, ok2] = lookupEnv("KEY2");

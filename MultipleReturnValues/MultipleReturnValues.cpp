@@ -26,15 +26,14 @@ int main() {
     std::cout << a << std::endl;   // closest C++ gets to `:=`: names come
     std::cout << b << std::endl;   // out of the tuple, types are deduced.
 
-    // Go:   _, c := vals()         — blank identifier discards.
-    // C++ has the EXACT equivalent: the unnamed binding.
-    auto [_, c] = vals();          // C++17 lets you write `_` — BUT:
-    std::cout << c << std::endl;   // [17/17] caution: _ is a REAL name in
-                                   // C++ (two `auto [_, x]` in one scope
-                                   // collide); multiple discards need a
-                                   // real name you ignore, or (void)casts.
-    auto [ignored, d] = vals();    // the C++ convention for a 2nd discard:
-    (void)ignored;                 // named + void-cast to silence -Wunused
+    // Go:   _, c := vals()
+    // C++17 structured bindings have no true blank identifier: `_` is a
+    // regular variable name, so a second discard in the same scope must pick
+    // a distinct name (cast to `(void)` to silence unused warnings).
+    auto [_, c] = vals();
+    std::cout << c << std::endl;
+    auto [ignored, d] = vals();
+    (void)ignored;
 
     // Pre-C++17 you'd see this (still in legacy code):
     int a2, b2;

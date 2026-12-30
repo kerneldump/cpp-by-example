@@ -39,7 +39,7 @@ int main() {
 
         // Go:   uEnc := b64.URLEncoding.EncodeToString([]byte(data))
         const std::string uEnc = UrlBase64::encode(data);
-        std::cout << uEnc << std::endl;           // YWJjMTIzIT8kKiYoKSctPUB-  (note '-' vs '+')
+        std::cout << uEnc << std::endl;     // YWJjMTIzIT8kKiYoKSctPUB- ('-' vs '+')
         const std::vector<uint8_t> uBytes = UrlBase64::decode(uEnc);
         std::cout << std::string(uBytes.begin(), uBytes.end()) << std::endl;
     } catch (const std::exception& e) {

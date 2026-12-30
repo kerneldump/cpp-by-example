@@ -43,7 +43,8 @@ int report() {                          // go test's final verdict line
 // ---- TestIntMinBasic — the direct port, t.Errorf and all ----
 void TestIntMinBasic() {
     int ans = IntMin(2, -2);
-    if (ans != -2) {                    // Go: t.Errorf("IntMin(2,-2) = %d; want -2", ans)
+    // Go: t.Errorf("IntMin(2, -2) = %d; want -2", ans)
+    if (ans != -2) {
         char buf[128];
         std::snprintf(buf, sizeof buf, "IntMin(2, -2) = %d; want -2", ans);
         harness::errorf(buf);
@@ -66,12 +67,12 @@ void TestIntMinTableDriven() {
     for (const Test& tt : tests) {
         char name[32];                  // Go: fmt.Sprintf("%d,%d", tt.a, tt.b)
         std::snprintf(name, sizeof name, "%d,%d", tt.a, tt.b);
-        harness::trun(name, [&] {       // t.Run(name, func(t){…}) — the
-            int ans = IntMin(tt.a, tt.b);   //  closure captures tt exactly
-            if (ans != tt.want) {       //  like Go's per-subtest closure
-                char msg[64];           //  (the & capture = C++'s version
+        harness::trun(name, [&] {
+            int ans = IntMin(tt.a, tt.b);
+            if (ans != tt.want) {
+                char msg[64];
                 std::snprintf(msg, sizeof msg, "got %d, want %d", ans, tt.want);
-                harness::errorf(msg);   //  of "t inside the subtest")
+                harness::errorf(msg);
             }
         });
     }
@@ -95,18 +96,16 @@ void BenchmarkIntMin() {
     (void)sink;
 }
 
+// Unlike `go test`, C++ has no built-in reflection to auto-discover `Test*`
+// functions, so `main` invokes them directly (frameworks like GoogleTest use
+// registration macros such as `TEST()` to populate a test list at startup).
 int main(int argc, char** argv) {
     bool bench = argc > 1 && std::string(argv[1]) == "-bench";
     if (bench) { BenchmarkIntMin(); return 0; }
-    TestIntMinBasic();                  // go test would DISCOVER these by
-    TestIntMinTableDriven();            //  name convention (Test* prefix +
-    return harness::report();           //  *testing.T param); C++ has no
-}                                       //  reflection to discover anything
-                                        //  — the runner calls them by hand
-                                        //  (GoogleTest's TEST() macro is
-                                        //  registration: a self-adding
-                                        //  static object per test = the
-                                        //  discovery the language lacks)
+    TestIntMinBasic();
+    TestIntMinTableDriven();
+    return harness::report();
+}
 
 // What go test gives you for free that this file rebuilds by hand,
 // ranked by how much it hurts:

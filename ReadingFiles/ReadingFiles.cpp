@@ -50,24 +50,21 @@ int main() {
     {
         char b2[3] = {0};
         f.read(b2, 2);
-        std::cout << f.gcount() << " bytes @ 6: " << b2 << std::endl;  // "2 bytes @ 6: go"
+        std::cout << f.gcount() << " bytes @ 6: " << b2 << std::endl;
     }
 
     // Go:   r4 := bufio.NewReader(f); b4, _ := r4.Peek(5)
-    // Peek = read WITHOUT advancing the reader. bufio keeps an internal
-    // buffer you can look at; ifstream has no peek, so the honest port
-    // is what bufio does underneath: remember where you are (tellg),
-    // read, then PUT THE CURSOR BACK (seekg).
+    // `Peek` reads without advancing the stream. `ifstream` has no internal
+    // peek buffer, so we save the cursor with `tellg()`, read, and restore it
+    // with `seekg()`.
     f.seekg(0, std::ios::beg);
     {
         char b4[6] = {0};
-        auto pos = f.tellg();                           // saved state…
+        auto pos = f.tellg();
         f.read(b4, 5);
-        std::cout << f.gcount() << " bytes: " << b4 << std::endl;   // "5 bytes: hello"
-        f.seekg(pos);                                   // …restored: the
-    }                                                   //  stream did NOT
-                                                        //  advance, as Peek
-                                                        //  promises.
+        std::cout << f.gcount() << " bytes: " << b4 << std::endl;
+        f.seekg(pos);
+    }
     // f.Close() — there is no Close to call: f's destructor closes it
     // (RAII; Go's forgotten Close leaks the fd, C++ cannot forget).
 

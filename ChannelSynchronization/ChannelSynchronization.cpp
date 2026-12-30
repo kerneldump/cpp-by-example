@@ -62,11 +62,9 @@ int main() {
     Channel<int> done;
 
     // Go:   go worker(done)
-    std::thread t(worker, std::ref(done));  // std::ref is REQUIRED to pass
-                                            // a reference into a thread —
-                                            // threads copy arguments by
-                                            // default (Go never copies like
-                                            // this; classic C++ footgun)
+    // `std::thread` copies arguments by default, so `std::ref` is required
+    // when passing a channel by reference.
+    std::thread t(worker, std::ref(done));
 
     // Go:   <-done  — main blocks here until worker sends.
     // Without this, main exits while the worker still runs — and Go

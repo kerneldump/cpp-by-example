@@ -97,7 +97,8 @@ int main() {
     // Go:   for req := range requests { <-limiter; fmt.Println("request", req, time.Now()) }
     while (auto req = requests.receive()) {
         limiter.receive();                        // <-limiter (blocks for token)
-        auto elapsed = std::chrono::duration_cast<ms>(clock_type::now() - start).count();
+        auto dt = clock_type::now() - start;
+        auto elapsed = std::chrono::duration_cast<ms>(dt).count();
         std::cout << "request " << *req << " at +" << elapsed << "ms" << std::endl;
     }
     stop1 = true; tick1.join();                   // Go's Tick goroutine ends

@@ -81,7 +81,11 @@ int main(int argc, char** argv) {
     for (int tryNo = 1;; ++tryNo) {
         if (::bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0)
             break;
-        if (!selftest || tryNo >= 20) { std::perror("bind"); ::close(listener); return 1; }
+        if (!selftest || tryNo >= 20) {
+            std::perror("bind");
+            ::close(listener);
+            return 1;
+        }
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
     ::listen(listener, 16);                               // backlog (Go's

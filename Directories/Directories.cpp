@@ -10,24 +10,20 @@
 #include <fstream>
 #include <iostream>
 #include <string>
-#include <unistd.h>        // mkdtemp is DECLARED here (POSIX). It compiles
-                           // on Linux only because libstdc++ pulls
-                           // <unistd.h> in transitively; macOS libc++
-                           // fails: "no member named 'mkdtemp'".
-                           // Include what you use.
+// POSIX `mkdtemp` lives in `<unistd.h>` (Linux libstdc++ often pulls it in
+// transitively, whereas macOS libc++ requires the explicit include).
+#include <unistd.h>
 
 namespace fs = std::filesystem;
 
 int main() {
     // Go:   base, _ := os.MkdirTemp("", "dir")
-    // std::filesystem has NO MkdirTemp — temp names are POSIX:
-    char tmpl[] = "/tmp/dir-XXXXXX";            // mkdtemp mutates this buffer
-    const char* base = ::mkdtemp(tmpl);         // Go's os.MkdirTemp in one
-    if (!base) { std::perror("mkdtemp"); return 1; }   //  call — but it
-    std::cout << "created temp dir: " << base << std::endl;   // returns NULL on
-                                                       //  failure (v1 printed
-                                                       //  "(null)" then built
-                                                       //  a path from it)
+    // `std::filesystem` has no temp-directory creator; POSIX `mkdtemp`
+    // mutates the `XXXXXX` template in place and returns `nullptr` on error.
+    char tmpl[] = "/tmp/dir-XXXXXX";
+    const char* base = ::mkdtemp(tmpl);
+    if (!base) { std::perror("mkdtemp"); return 1; }
+    std::cout << "created temp dir: " << base << std::endl;
 
     // Go:   file, _ := os.CreateTemp(base, "file")
     // No stdlib temp-file creator either; deterministic name inside the
@@ -41,12 +37,13 @@ int main() {
     // (std::filesystem can CREATE, but "write bytes" is <fstream> —
     // Go's one-liner os.WriteFile is still three lines in stdlib C++.)
 
-    // Go:   data, _ := os.ReadFile(path)  — no std::filesystem::read_file
-    // exists (C++23 did not add one); the slurp below is the answer:
+    // Go:   data, _ := os.ReadFile(path)
+    // Standard C++ has no single-call `read_file`; constructing a
+    // `std::string` from `istreambuf_iterator` reads the entire stream.
     std::ifstream r{fs::path(base) / "test.txt"};
     std::string contents((std::istreambuf_iterator<char>(r)),
-                          std::istreambuf_iterator<char>());   // the infamous
-    std::cout << "read: " << contents << std::endl;             // slurp idiom
+                          std::istreambuf_iterator<char>());
+    std::cout << "read: " << contents << std::endl;
 
     // Go:   info, _ := os.Stat(path); info.Size() / info.IsDir()
     std::error_code ec;
