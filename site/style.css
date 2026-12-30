@@ -264,3 +264,11 @@ button.run:hover { background: #4a3a6b; }
 button.run:disabled { opacity: 0.55; cursor: wait; }
 pre.output { min-height: 24px; }
 pre.output .err { color: #b00020; }
+
+@media (prefers-color-scheme: dark) {
+  td.docs p code, .docs code { background: #282828; }
+  p.nav a { color: #e4e4e4; }
+  button.run { background: #4a3a6b; }
+  button.run:hover { background: #63508c; }
+  pre.output .err { color: #ff6b6b; }
+}

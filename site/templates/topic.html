@@ -39,7 +39,8 @@
           {{end}}
         </td>
         <td class="code leading">
-          <pre class="chroma output" id="output"><span class="line"><span class="cl"><span class="gp">$</span> make -s test</span></span>{{outLines .Output}}</pre>
+          <pre class="chroma output" id="output"><span class="line"><span class="cl"><span class="gp">$</span> make -s test
+</span></span>{{outLines .Output}}</pre>
           <button class="run" id="runbtn" onclick="runNow()">&#9654; Run</button>
         </td>
       </tr>
@@ -51,7 +52,7 @@
     const line = document.createElement('span'); line.className = 'line';
     const cl = document.createElement('span'); cl.className = 'cl';
     const t = document.createElement('span'); t.className = cls;
-    t.textContent = text;
+    t.textContent = text + '\n';
     cl.appendChild(t); line.appendChild(cl); pre.appendChild(line);
   }
 
@@ -64,8 +65,11 @@
       const text = await r.text();
       pre.replaceChildren();
       shellLine(pre, '$ make -s test', 'gp');
-      for (const line of text.replace(/\n+$/, '').split('\n')) {
-        shellLine(pre, line, line.startsWith('[site]') ? 'err' : 'go');
+      const trimmed = text.replace(/\n+$/, '');
+      if (trimmed !== '') {
+        for (const line of trimmed.split('\n')) {
+          shellLine(pre, line, line.startsWith('[site]') ? 'err' : 'go');
+        }
       }
     } catch (e) {
       shellLine(pre, '[site] ' + e, 'err');

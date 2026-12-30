@@ -33,6 +33,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/alecthomas/chroma/v2"
@@ -182,15 +183,13 @@ func trimBlankLines(lines []string) []string {
 // WithClasses: emit <span class="kn"> etc. instead of inline styles —
 // which is what lets us borrow gobyexample.com's own stylesheet.
 var (
-	cppLexer  chroma.Lexer
+	cppLexer  = chroma.Coalesce(lexers.Get("cpp"))
 	formatter = html.New(html.WithClasses(true))
 )
 
 func highlight(code string) template.HTML {
 	if cppLexer == nil {
-		if cppLexer = lexers.Get("cpp"); cppLexer == nil {
-			log.Fatal("site: no cpp lexer in chroma") // cannot happen with lexers embedded
-		}
+		log.Fatal("site: no cpp lexer in chroma") // cannot happen with lexers embedded
 	}
 	var b strings.Builder
 	it, err := cppLexer.Tokenise(nil, code)
@@ -206,10 +205,12 @@ func highlight(code string) template.HTML {
 // ---------------------------------------------------------------- outputs
 
 // runMu serializes every `make` invocation — startup generation AND Run
-// button clicks. Not paranoia: the server topics bind port 8090, so
-// two concurrent runs would fail with EADDRINUSE (the exact flake this
-// repo already met once; see TcpServer's bind-retry comment).
-var runMu sync.Mutex
+// button clicks. stateMu guards Topic.Output reads/updates across HTTP
+// request goroutines.
+var (
+	runMu   sync.Mutex
+	stateMu sync.RWMutex
+)
 
 // runTopic rebuilds and runs the example, returning combined output.
 // The forced `clean` is load-bearing: this folder is shared with the
@@ -224,11 +225,16 @@ func runTopic(name string) (string, error) {
 	}
 	runMu.Lock()
 	defer runMu.Unlock()
-	// CommandContext: a wedged example (a server that lost its selftest
-	// exit) dies with the timeout instead of hanging the Run button.
+	// CommandContext in its own process group: a wedged example (and any
+	// child process make spawned) dies as a group with the timeout
+	// instead of leaving an orphan holding pipes open.
 	ctx, cancel := context.WithTimeout(context.Background(), makeTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "make", "-s", "-C", filepath.Join(*srcFlag, name), "clean", "test")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
 	cmd.Stdin = nil // topics that need stdin pipe it themselves via the Makefile
 	out, err := cmd.CombinedOutput()
 	s := string(out)
@@ -267,6 +273,7 @@ func cachedOutput(t *Topic) string {
 	if err != nil {
 		out += fmt.Sprintf("\n[site] %v", err)
 		log.Printf("site: %s: %v", t.Name, err)
+		return out
 	}
 	os.WriteFile(cf, []byte(out), 0o644)
 	return out
@@ -287,11 +294,19 @@ var tmpl = template.Must(template.New("index").Funcs(template.FuncMap{
 	// outLines wraps program output lines as chroma's "generic output"
 	// spans so the pane matches gobyexample's shell styling exactly.
 	"outLines": func(s string) template.HTML {
+		trimmed := strings.TrimRight(s, "\n")
+		if trimmed == "" {
+			return ""
+		}
 		var b strings.Builder
-		for _, l := range strings.Split(strings.TrimRight(s, "\n"), "\n") {
-			b.WriteString(`<span class="line"><span class="cl"><span class="go">`)
+		for _, l := range strings.Split(trimmed, "\n") {
+			cls := "go"
+			if strings.HasPrefix(l, "[site]") {
+				cls = "err"
+			}
+			b.WriteString(`<span class="line"><span class="cl"><span class="` + cls + `">`)
 			b.WriteString(template.HTMLEscapeString(l))
-			b.WriteString("</span></span></span>\n")
+			b.WriteString("\n</span></span></span>")
 		}
 		return template.HTML(b.String())
 	},
@@ -319,12 +334,12 @@ func main() {
 	for i := range topics {
 		topicNames[topics[i].Name] = true
 		topics[i].Output = cachedOutput(&topics[i])
-		byOutput := strings.Contains(topics[i].Output, "--selftest") ||
-			strings.Contains(topics[i].Output, "selftest")
-		if byOutput {
+		mfBytes, _ := os.ReadFile(filepath.Join(*srcFlag, topics[i].Name, "Makefile"))
+		if strings.Contains(string(mfBytes), "--selftest") ||
+			strings.Contains(topics[i].Output, "selftest") {
 			topics[i].Interactive = true
 		}
-		topics[i].Segments = nil // filled lazily per request (below)
+		topics[i].Segments = nil // filled per request on a local copy (below)
 	}
 	by := map[string]*Topic{}
 	for i := range topics {
@@ -351,19 +366,29 @@ func main() {
 			http.Error(w, err.Error(), 500)
 			return
 		}
-		t.Segments = splitSegments(string(src)) // re-parsed per request: edit a .cpp, reload, it's new
+		stateMu.RLock()
+		view := *t // value copy: never mutate shared Topic across concurrent requests
+		stateMu.RUnlock()
+		view.Segments = splitSegments(string(src)) // re-parsed per request: edit a .cpp, reload, it's new
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		tmpl.ExecuteTemplate(w, "topic", t)
+		tmpl.ExecuteTemplate(w, "topic", &view)
 	})
 	mux.HandleFunc("/api/run/{topic}", func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("topic")
+		t := by[name]
+		if t == nil {
+			http.NotFound(w, r)
+			return
+		}
 		out, err := runTopic(name)
 		if err != nil {
 			out += "\n[site] " + err.Error()
-		}
-		if topicNames[name] {
+		} else {
 			os.WriteFile(cacheFile(name), []byte(out), 0o644)
 		}
+		stateMu.Lock()
+		t.Output = out
+		stateMu.Unlock()
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprint(w, out)
 	})
