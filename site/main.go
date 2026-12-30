@@ -83,7 +83,41 @@ var (
 	readmeDirRE = regexp.MustCompile(`\]\(([A-Za-z][A-Za-z0-9]*)/\)`)
 	// CamelCase → words: insert space at lower/digit→upper boundaries.
 	camelRE = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+
+	// Exact Go by Example display titles where CamelCase splitting loses
+	// acronyms, punctuation, or lowercase prepositions.
+	titleOverrides = map[string]string{
+		"IfElse":                       "If/Else",
+		"RangeOverBuiltInTypes":        "Range over Built-in Types",
+		"StringsAndRunes":              "Strings and Runes",
+		"RangeOverIterators":           "Range over Iterators",
+		"NonBlockingChannelOperations": "Non-Blocking Channel Operations",
+		"RangeOverChannels":            "Range over Channels",
+		"Waitgroups":                   "WaitGroups",
+		"SortingByFunctions":           "Sorting by Functions",
+		"Json":                         "JSON",
+		"Xml":                          "XML",
+		"TimeFormattingParsing":        "Time Formatting / Parsing",
+		"UrlParsing":                   "URL Parsing",
+		"Sha256Hashes":                 "SHA256 Hashes",
+		"TemporaryFilesAndDirectories": "Temporary Files and Directories",
+		"TestingAndBenchmarking":       "Testing and Benchmarking",
+		"CommandLineArguments":         "Command-Line Arguments",
+		"CommandLineFlags":             "Command-Line Flags",
+		"CommandLineSubcommands":       "Command-Line Subcommands",
+		"HttpClient":                   "HTTP Client",
+		"HttpServer":                   "HTTP Server",
+		"TcpServer":                    "TCP Server",
+		"ExecingProcesses":             "Exec'ing Processes",
+	}
 )
+
+func topicTitle(name string) string {
+	if t, ok := titleOverrides[name]; ok {
+		return t
+	}
+	return strings.ReplaceAll(camelRE.ReplaceAllString(name, "$1 $2"), "Cpp", "C++")
+}
 
 func readTopics() []Topic {
 	b, err := os.ReadFile(filepath.Join(*srcFlag, "README.md"))
@@ -103,7 +137,7 @@ func readTopics() []Topic {
 		seen[name] = true
 		topics = append(topics, Topic{
 			Name:  name,
-			Title: strings.ReplaceAll(camelRE.ReplaceAllString(name, "$1 $2"), "Cpp", "C++"),
+			Title: topicTitle(name),
 		})
 	}
 	if len(topics) == 0 {

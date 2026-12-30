@@ -119,88 +119,88 @@ feature entirely and a real third-party library fills the gap.
 | [hello-world](https://gobyexample.com/hello-world) | [HelloWorld](HelloWorld/) | `std::cout << … << endl` ≈ `fmt.Println`; `main`'s return ≈ `os.Exit`'s argument |
 | [values](https://gobyexample.com/values) | [Values](Values/) | typed literals; `auto` ≈ `:=` |
 | [variables](https://gobyexample.com/variables) | [Variables](Variables/) | uninitialized locals are INDETERMINATE — Go's zero values have no C++ equivalent |
+| [constants](https://gobyexample.com/constants) | [Constants](Constants/) | `const`/`constexpr` vs Go `const`; `enum` ≈ `iota` |
+| [for](https://gobyexample.com/for) | [For](For/) | the three loop forms + range-for; labeled-continue lesson |
+| [if-else](https://gobyexample.com/if-else) | [IfElse](IfElse/) | C++17 if-with-initializer == Go's `if v := f(); ok` trick |
+| [switch](https://gobyexample.com/switch) | [Switch](Switch/) | mandatory `break`; tagless switch → if-chain; type switch = `variant` + `visit` |
 | [arrays](https://gobyexample.com/arrays) | [Arrays](Arrays/) | `std::array` (fixed) + `std::vector` (dynamic) ≈ Go's `[N]T`/`[]T` split |
-| [atomic-counters](https://gobyexample.com/atomic-counters) | [AtomicCounters](AtomicCounters/) | `std::atomic` ≈ `sync/atomic`; `std::thread` = real OS threads, no scheduler |
-| [base64-encoding](https://gobyexample.com/base64-encoding) | [Base64Encoding](Base64Encoding/) | library: cppcodec — stdlib has NO base64/encoding |
-| [channel-buffering](https://gobyexample.com/channel-buffering) | [ChannelBuffering](ChannelBuffering/) | hand-rolled `Channel<T>` with capacity ≈ `make(chan T, n)` |
-| [channel-directions](https://gobyexample.com/channel-directions) | [ChannelDirections](ChannelDirections/) | `chan<-`/`<-chan` ≈ send/recv views — wrong-way use is a compile error in both |
-| [channel-synchronization](https://gobyexample.com/channel-synchronization) | [ChannelSynchronization](ChannelSynchronization/) | done-channel receive ≈ the one-channel ancestor of `wg.Wait()` |
-| [channels](https://gobyexample.com/channels) | [Channels](Channels/) | hand-rolled `Channel<T>` from mutex + condition_variable — Go's biggest head start |
-| [closing-channels](https://gobyexample.com/closing-channels) | [ClosingChannels](ClosingChannels/) | `close()` + drain loop ≈ `for i := range jobs` |
+| [slices](https://gobyexample.com/slices) | [Slices](Slices/) | vector vs slice-views; `s[2:5]` is a COPY in C++17 (`span` caveat) |
+| [maps](https://gobyexample.com/maps) | [Maps](Maps/) | `unordered_map`; the `operator[]` insert-on-read footgun demoed |
+| [functions](https://gobyexample.com/functions) | [Functions](Functions/) | callbacks, recursion, and `shared_ptr` closure capture vs dangling `[&]` |
+| [multiple-return-values](https://gobyexample.com/multiple-return-values) | [MultipleReturnValues](MultipleReturnValues/) | `tuple` + structured bindings; blank-identifier analogue |
+| [variadic-functions](https://gobyexample.com/variadic-functions) | [VariadicFunctions](VariadicFunctions/) | init_list/pack/vector routes — `sum(nums...)` spread has NO C++17 form |
 | [closures](https://gobyexample.com/closures) | [Closures](Closures/) | lambda capture list ≈ Go's automatic capture; `shared_ptr` vs Go escape analysis |
+| [recursion](https://gobyexample.com/recursion) | [Recursion](Recursion/) | `std::function` self-reference == Go's `var fib func`; Y-combinator bonus |
+| [range-over-built-in-types](https://gobyexample.com/range-over-built-in-types) | [RangeOverBuiltInTypes](RangeOverBuiltInTypes/) | range-for + structured bindings; bytes-vs-runes caveat |
+| [pointers](https://gobyexample.com/pointers) | [Pointers](Pointers/) | zeroval/zeroptr identical — plus the dangling-pointer bug Go can't express |
+| [strings-and-runes](https://gobyexample.com/strings-and-runes) | [StringsAndRunes](StringsAndRunes/) | hand-rolled UTF-8 decoder == `utf8.DecodeRuneInString`; the range-bytes trap |
+| [structs](https://gobyexample.com/structs) | [Structs](Structs/) | aggregate initialization; `operator<<` ≈ `fmt` `%v`; deep-copy vs Go aliasing |
+| [methods](https://gobyexample.com/methods) | [Methods](Methods/) | receivers vs `this`; pointer vs value receiver semantics |
+| [interfaces](https://gobyexample.com/interfaces) | [Interfaces](Interfaces/) | abstract class vs Go's implicit satisfaction; the virtual-dtor tax |
+| [enums](https://gobyexample.com/enums) | [Enums](Enums/) | `enum class` + `-Wswitch` exhaustiveness ≈ the safety `iota` promises |
+| [struct-embedding](https://gobyexample.com/struct-embedding) | [StructEmbedding](StructEmbedding/) | public inheritance + explicit base lists; the dual-inheritance ambiguity demoed |
+| [generics](https://gobyexample.com/generics) | [Generics](Generics/) | templates + `static_assert` ≈ constraints; deduction traps |
+| [range-over-iterators](https://gobyexample.com/range-over-iterators) | [RangeOverIterators](RangeOverIterators/) | push `forEach` == `iter.Seq` yield; classic pull iterator too |
+| [errors](https://gobyexample.com/errors) | [Errors](Errors/) | `runtime_error` ≈ `errors.New`; `catch` ≈ `errors.As` |
+| [custom-errors](https://gobyexample.com/custom-errors) | [CustomErrors](CustomErrors/) | exception subclass ≈ error-interface types; `catch` ≈ `errors.As` |
+| [goroutines](https://gobyexample.com/goroutines) | [Goroutines](Goroutines/) | `std::thread` reality vs goroutine magic |
+| [channels](https://gobyexample.com/channels) | [Channels](Channels/) | hand-rolled `Channel<T>` from mutex + condition_variable — Go's biggest head start |
+| [channel-buffering](https://gobyexample.com/channel-buffering) | [ChannelBuffering](ChannelBuffering/) | hand-rolled `Channel<T>` with capacity ≈ `make(chan T, n)` |
+| [channel-synchronization](https://gobyexample.com/channel-synchronization) | [ChannelSynchronization](ChannelSynchronization/) | done-channel receive ≈ the one-channel ancestor of `wg.Wait()` |
+| [channel-directions](https://gobyexample.com/channel-directions) | [ChannelDirections](ChannelDirections/) | `chan<-`/`<-chan` ≈ send/recv views — wrong-way use is a compile error in both |
+| [select](https://gobyexample.com/select) | [Select](Select/) | poll-based select; "wait on N condvars" is the stdlib hole |
+| [timeouts](https://gobyexample.com/timeouts) | [Timeouts](Timeouts/) | `cv::wait_for` IS `time.After` (without the goroutine leak) — both versions shown |
+| [non-blocking-channel-operations](https://gobyexample.com/non-blocking-channel-operations) | [NonBlockingChannelOperations](NonBlockingChannelOperations/) | `try_send`/`try_receive` == `select` + `default`; true rendezvous |
+| [closing-channels](https://gobyexample.com/closing-channels) | [ClosingChannels](ClosingChannels/) | `close()` + drain loop ≈ `for i := range jobs` |
+| [range-over-channels](https://gobyexample.com/range-over-channels) | [RangeOverChannels](RangeOverChannels/) | drain-on-close `receive()`; the `while (auto v = ch.receive())` loop |
+| [timers](https://gobyexample.com/timers) | [Timers](Timers/) | Timer class; `stop()`'s bool = who-won-the-race; `wait_until` = `<-timer.C` |
+| [tickers](https://gobyexample.com/tickers) | [Tickers](Tickers/) | ticker thread, `sleep_until` (no drift); drain-on-stop note |
+| [worker-pools](https://gobyexample.com/worker-pools) | [WorkerPools](WorkerPools/) | full `Channel<T>` (bounded, close, range-receive); the `cout`-atomicity lesson |
+| [waitgroups](https://gobyexample.com/waitgroups) | [Waitgroups](Waitgroups/) | 20-line WaitGroup; the value-capture-vs-loop-variable lesson |
+| [rate-limiting](https://gobyexample.com/rate-limiting) | [RateLimiting](RateLimiting/) | ticker thread (`sleep_until`, no drift); burst credit ×3 |
+| [atomic-counters](https://gobyexample.com/atomic-counters) | [AtomicCounters](AtomicCounters/) | `std::atomic` ≈ `sync/atomic`; `std::thread` = real OS threads, no scheduler |
+| [mutexes](https://gobyexample.com/mutexes) | [Mutexes](Mutexes/) | `lock_guard` makes `defer mu.Unlock()` unnecessary — you can't forget it |
+| [stateful-goroutines](https://gobyexample.com/stateful-goroutines) | [StatefulGoroutines](StatefulGoroutines/) | actor pattern; `close()`-based shutdown drain (the bug Go's never-shutdown example hides) |
+| [sorting](https://gobyexample.com/sorting) | [Sorting](Sorting/) | `std::sort`/`is_sorted`; partial-range sort |
+| [sorting-by-functions](https://gobyexample.com/sorting-by-functions) | [SortingByFunctions](SortingByFunctions/) | bool strict-weak-order vs `cmp.Compare`; the `<=` UB trap |
+| [panic](https://gobyexample.com/panic) | [Panic](Panic/) | `throw` + catch in `main` ≈ `panic` + `recover`; `terminate` vs exit 2 |
+| [defer](https://gobyexample.com/defer) | [Defer](Defer/) | `ScopeGuard` ≈ `defer`; LIFO ordering verified |
+| [recover](https://gobyexample.com/recover) | [Recover](Recover/) | destructors cannot swallow exceptions (standard rule) — `withRecover` wrapper |
+| [string-functions](https://gobyexample.com/string-functions) | [StringFunctions](StringFunctions/) | `find`/`compare` members vs `strings` package; ASCII-only `toupper` caveat |
+| [string-formatting](https://gobyexample.com/string-formatting) | [StringFormatting](StringFormatting/) | printf verbs byte-identical to `fmt`; `%v`/`%T`/`%q` have no C++ equivalent |
+| [text-templates](https://gobyexample.com/text-templates) | [TextTemplates](TextTemplates/) | library: inja + nlohmann — stdlib has nothing close to `text/template` |
+| [regular-expressions](https://gobyexample.com/regular-expressions) | [RegularExpressions](RegularExpressions/) | ⚠ `std::regex` is backtracking, NOT RE2 — perf note included |
+| [json](https://gobyexample.com/json) | [Json](Json/) | library: nlohmann/json — stdlib has NO JSON |
+| [xml](https://gobyexample.com/xml) | [Xml](Xml/) | library: pugixml — Go's struct tags become hand-written marshal/unmarshal |
+| [time](https://gobyexample.com/time) | [Time](Time/) | C-time API under C++17 `chrono` — no calendar type before C++20 |
+| [epoch](https://gobyexample.com/epoch) | [Epoch](Epoch/) | `chrono` + `strftime` (POSIX); C++20 `<chrono>` noted |
+| [time-formatting-parsing](https://gobyexample.com/time-formatting-parsing) | [TimeFormattingParsing](TimeFormattingParsing/) | Go reference-layout ↔ strftime Rosetta table; `strptime` = POSIX |
+| [random-numbers](https://gobyexample.com/random-numbers) | [RandomNumbers](RandomNumbers/) | `mt19937` + distribution split; seeded pair demo preserved |
+| [number-parsing](https://gobyexample.com/number-parsing) | [NumberParsing](NumberParsing/) | `stoi`/`stod` throw; `from_chars` = Go's `(value, err)` shape — with a semantic-trap note |
+| [url-parsing](https://gobyexample.com/url-parsing) | [UrlParsing](UrlParsing/) | hand-rolled RFC 3986 — stdlib has ZERO URL support |
+| [sha256-hashes](https://gobyexample.com/sha256-hashes) | [Sha256Hashes](Sha256Hashes/) | library: Brad Conte public-domain sha256 — stdlib has NO hashing |
+| [base64-encoding](https://gobyexample.com/base64-encoding) | [Base64Encoding](Base64Encoding/) | library: cppcodec — stdlib has NO base64/encoding |
+| [reading-files](https://gobyexample.com/reading-files) | [ReadingFiles](ReadingFiles/) | `ifstream` + `seekg`; `make test` stages the input file |
+| [writing-files](https://gobyexample.com/writing-files) | [WritingFiles](WritingFiles/) | `ofstream`; C++ streams are buffered BY DEFAULT (Go's `os.File` isn't); fsync ≠ flush |
+| [line-filters](https://gobyexample.com/line-filters) | [LineFilters](LineFilters/) | `getline` loop == `bufio.Scanner`; pipe-stdin test recipe |
+| [file-paths](https://gobyexample.com/file-paths) | [FilePaths](FilePaths/) | `std::filesystem::path` `operator/` ≈ `filepath.Join` |
+| [directories](https://gobyexample.com/directories) | [Directories](Directories/) | `std::filesystem` + `mkdtemp` (POSIX) |
+| [temporary-files-and-directories](https://gobyexample.com/temporary-files-and-directories) | [TemporaryFilesAndDirectories](TemporaryFilesAndDirectories/) | `mkstemp`/`mkdtemp` (`fs::unique_path` was REMOVED from C++17) |
+| [embed-directive](https://gobyexample.com/embed-directive) | [EmbedDirective](EmbedDirective/) | **no standard equivalent exists** — file-read workaround shown |
+| [testing-and-benchmarking](https://gobyexample.com/testing-and-benchmarking) | [TestingAndBenchmarking](TestingAndBenchmarking/) | 10-line go-test-style harness; table-driven ports 1:1; `make bench` |
 | [command-line-arguments](https://gobyexample.com/command-line-arguments) | [CommandLineArguments](CommandLineArguments/) | `argc/argv` ≈ `os.Args` (inherited from C unchanged) |
 | [command-line-flags](https://gobyexample.com/command-line-flags) | [CommandLineFlags](CommandLineFlags/) | library: cxxopts ≈ `flag` package |
 | [command-line-subcommands](https://gobyexample.com/command-line-subcommands) | [CommandLineSubcommands](CommandLineSubcommands/) | hand-rolled dispatcher ≈ a slice of mini-flag-set structs |
-| [constants](https://gobyexample.com/constants) | [Constants](Constants/) | `const`/`constexpr` vs Go `const`; `enum` ≈ `iota` |
-| [context](https://gobyexample.com/context) | [Context](Context/) | hand-rolled Context — stdlib has none; `std::optional<time_point>` as the deadline ok-pattern |
-| [custom-errors](https://gobyexample.com/custom-errors) | [CustomErrors](CustomErrors/) | exception subclass ≈ error-interface types; `catch` ≈ `errors.As` |
-| [defer](https://gobyexample.com/defer) | [Defer](Defer/) | `ScopeGuard` ≈ `defer`; LIFO ordering verified |
-| [directories](https://gobyexample.com/directories) | [Directories](Directories/) | `std::filesystem` + `mkdtemp` (POSIX) |
-| [embed-directive](https://gobyexample.com/embed-directive) | [EmbedDirective](EmbedDirective/) | **no standard equivalent exists** — file-read workaround shown |
-| [enums](https://gobyexample.com/enums) | [Enums](Enums/) | `enum class` + `-Wswitch` exhaustiveness ≈ the safety `iota` promises |
 | [environment-variables](https://gobyexample.com/environment-variables) | [EnvironmentVariables](EnvironmentVariables/) | `getenv`/`setenv` — POSIX, not stdlib |
-| [epoch](https://gobyexample.com/epoch) | [Epoch](Epoch/) | `chrono` + `strftime` (POSIX); C++20 `<chrono>` noted |
-| [errors](https://gobyexample.com/errors) | [Errors](Errors/) | `runtime_error` ≈ `errors.New`; `catch` ≈ `errors.As` |
-| [execing-processes](https://gobyexample.com/execing-processes) | [ExecingProcesses](ExecingProcesses/) | `execlp` — stdlib has NO exec/spawn at all |
-| [exit](https://gobyexample.com/exit) | [Exit](Exit/) | `std::exit` skips destructors = `os.Exit` skips defers |
-| [file-paths](https://gobyexample.com/file-paths) | [FilePaths](FilePaths/) | `std::filesystem::path` `operator/` ≈ `filepath.Join` |
-| [for](https://gobyexample.com/for) | [For](For/) | the three loop forms + range-for; labeled-continue lesson |
-| [functions](https://gobyexample.com/functions) | [Functions](Functions/) | callbacks, recursion, and `shared_ptr` closure capture vs dangling `[&]` |
-| [generics](https://gobyexample.com/generics) | [Generics](Generics/) | templates + `static_assert` ≈ constraints; deduction traps |
-| [goroutines](https://gobyexample.com/goroutines) | [Goroutines](Goroutines/) | `std::thread` reality vs goroutine magic |
+| [logging](https://gobyexample.com/logging) | [Logging](Logging/) | hand-rolled logger — stdlib has NONE (C++20 `std::format` noted) |
 | [http-client](https://gobyexample.com/http-client) | [HttpClient](HttpClient/) | library: cpp-httplib — stdlib has no HTTP |
 | [http-server](https://gobyexample.com/http-server) | [HttpServer](HttpServer/) | library: cpp-httplib; `--selftest` serves and self-requests |
-| [if-else](https://gobyexample.com/if-else) | [IfElse](IfElse/) | C++17 if-with-initializer == Go's `if v := f(); ok` trick |
-| [interfaces](https://gobyexample.com/interfaces) | [Interfaces](Interfaces/) | abstract class vs Go's implicit satisfaction; the virtual-dtor tax |
-| [json](https://gobyexample.com/json) | [Json](Json/) | library: nlohmann/json — stdlib has NO JSON |
-| [line-filters](https://gobyexample.com/line-filters) | [LineFilters](LineFilters/) | `getline` loop == `bufio.Scanner`; pipe-stdin test recipe |
-| [logging](https://gobyexample.com/logging) | [Logging](Logging/) | hand-rolled logger — stdlib has NONE (C++20 `std::format` noted) |
-| [maps](https://gobyexample.com/maps) | [Maps](Maps/) | `unordered_map`; the `operator[]` insert-on-read footgun demoed |
-| [methods](https://gobyexample.com/methods) | [Methods](Methods/) | receivers vs `this`; pointer vs value receiver semantics |
-| [multiple-return-values](https://gobyexample.com/multiple-return-values) | [MultipleReturnValues](MultipleReturnValues/) | `tuple` + structured bindings; blank-identifier analogue |
-| [mutexes](https://gobyexample.com/mutexes) | [Mutexes](Mutexes/) | `lock_guard` makes `defer mu.Unlock()` unnecessary — you can't forget it |
-| [non-blocking-channel-operations](https://gobyexample.com/non-blocking-channel-operations) | [NonBlockingChannelOperations](NonBlockingChannelOperations/) | `try_send`/`try_receive` == `select` + `default`; true rendezvous |
-| [number-parsing](https://gobyexample.com/number-parsing) | [NumberParsing](NumberParsing/) | `stoi`/`stod` throw; `from_chars` = Go's `(value, err)` shape — with a semantic-trap note |
-| [panic](https://gobyexample.com/panic) | [Panic](Panic/) | `throw` + catch in `main` ≈ `panic` + `recover`; `terminate` vs exit 2 |
-| [pointers](https://gobyexample.com/pointers) | [Pointers](Pointers/) | zeroval/zeroptr identical — plus the dangling-pointer bug Go can't express |
-| [random-numbers](https://gobyexample.com/random-numbers) | [RandomNumbers](RandomNumbers/) | `mt19937` + distribution split; seeded pair demo preserved |
-| [range-over-built-in-types](https://gobyexample.com/range-over-built-in-types) | [RangeOverBuiltInTypes](RangeOverBuiltInTypes/) | range-for + structured bindings; bytes-vs-runes caveat |
-| [range-over-channels](https://gobyexample.com/range-over-channels) | [RangeOverChannels](RangeOverChannels/) | drain-on-close `receive()`; the `while (auto v = ch.receive())` loop |
-| [range-over-iterators](https://gobyexample.com/range-over-iterators) | [RangeOverIterators](RangeOverIterators/) | push `forEach` == `iter.Seq` yield; classic pull iterator too |
-| [rate-limiting](https://gobyexample.com/rate-limiting) | [RateLimiting](RateLimiting/) | ticker thread (`sleep_until`, no drift); burst credit ×3 |
-| [reading-files](https://gobyexample.com/reading-files) | [ReadingFiles](ReadingFiles/) | `ifstream` + `seekg`; `make test` stages the input file |
-| [recover](https://gobyexample.com/recover) | [Recover](Recover/) | destructors cannot swallow exceptions (standard rule) — `withRecover` wrapper |
-| [recursion](https://gobyexample.com/recursion) | [Recursion](Recursion/) | `std::function` self-reference == Go's `var fib func`; Y-combinator bonus |
-| [regular-expressions](https://gobyexample.com/regular-expressions) | [RegularExpressions](RegularExpressions/) | ⚠ `std::regex` is backtracking, NOT RE2 — perf note included |
-| [select](https://gobyexample.com/select) | [Select](Select/) | poll-based select; "wait on N condvars" is the stdlib hole |
-| [sha256-hashes](https://gobyexample.com/sha256-hashes) | [Sha256Hashes](Sha256Hashes/) | library: Brad Conte public-domain sha256 — stdlib has NO hashing |
-| [signals](https://gobyexample.com/signals) | [Signals](Signals/) | `std::signal` + atomic flag; `--selftest` self-raises SIGINT |
-| [slices](https://gobyexample.com/slices) | [Slices](Slices/) | vector vs slice-views; `s[2:5]` is a COPY in C++17 (`span` caveat) |
-| [sorting](https://gobyexample.com/sorting) | [Sorting](Sorting/) | `std::sort`/`is_sorted`; partial-range sort |
-| [sorting-by-functions](https://gobyexample.com/sorting-by-functions) | [SortingByFunctions](SortingByFunctions/) | bool strict-weak-order vs `cmp.Compare`; the `<=` UB trap |
-| [spawning-processes](https://gobyexample.com/spawning-processes) | [SpawningProcesses](SpawningProcesses/) | `pipe`+`fork`+`dup2`+`execvp`+`waitpid`; exit-127 convention |
-| [stateful-goroutines](https://gobyexample.com/stateful-goroutines) | [StatefulGoroutines](StatefulGoroutines/) | actor pattern; `close()`-based shutdown drain (the bug Go's never-shutdown example hides) |
-| [string-formatting](https://gobyexample.com/string-formatting) | [StringFormatting](StringFormatting/) | printf verbs byte-identical to `fmt`; `%v`/`%T`/`%q` have no C++ equivalent |
-| [string-functions](https://gobyexample.com/string-functions) | [StringFunctions](StringFunctions/) | `find`/`compare` members vs `strings` package; ASCII-only `toupper` caveat |
-| [strings-and-runes](https://gobyexample.com/strings-and-runes) | [StringsAndRunes](StringsAndRunes/) | hand-rolled UTF-8 decoder == `utf8.DecodeRuneInString`; the range-bytes trap |
-| [struct-embedding](https://gobyexample.com/struct-embedding) | [StructEmbedding](StructEmbedding/) | public inheritance + explicit base lists; the dual-inheritance ambiguity demoed |
-| [structs](https://gobyexample.com/structs) | [Structs](Structs/) | aggregate initialization; `operator<<` ≈ `fmt` `%v`; deep-copy vs Go aliasing |
-| [switch](https://gobyexample.com/switch) | [Switch](Switch/) | mandatory `break`; tagless switch → if-chain; type switch = `variant` + `visit` |
 | [tcp-server](https://gobyexample.com/tcp-server) | [TcpServer](TcpServer/) | raw POSIX sockets; the `SO_REUSEADDR` line `net.Listen` sets invisibly |
-| [temporary-files-and-directories](https://gobyexample.com/temporary-files-and-directories) | [TemporaryFilesAndDirectories](TemporaryFilesAndDirectories/) | `mkstemp`/`mkdtemp` (`fs::unique_path` was REMOVED from C++17) |
-| [testing-and-benchmarking](https://gobyexample.com/testing-and-benchmarking) | [TestingAndBenchmarking](TestingAndBenchmarking/) | 10-line go-test-style harness; table-driven ports 1:1; `make bench` |
-| [text-templates](https://gobyexample.com/text-templates) | [TextTemplates](TextTemplates/) | library: inja + nlohmann — stdlib has nothing close to `text/template` |
-| [tickers](https://gobyexample.com/tickers) | [Tickers](Tickers/) | ticker thread, `sleep_until` (no drift); drain-on-stop note |
-| [time](https://gobyexample.com/time) | [Time](Time/) | C-time API under C++17 `chrono` — no calendar type before C++20 |
-| [time-formatting-parsing](https://gobyexample.com/time-formatting-parsing) | [TimeFormattingParsing](TimeFormattingParsing/) | Go reference-layout ↔ strftime Rosetta table; `strptime` = POSIX |
-| [timeouts](https://gobyexample.com/timeouts) | [Timeouts](Timeouts/) | `cv::wait_for` IS `time.After` (without the goroutine leak) — both versions shown |
-| [timers](https://gobyexample.com/timers) | [Timers](Timers/) | Timer class; `stop()`'s bool = who-won-the-race; `wait_until` = `<-timer.C` |
-| [url-parsing](https://gobyexample.com/url-parsing) | [UrlParsing](UrlParsing/) | hand-rolled RFC 3986 — stdlib has ZERO URL support |
-| [variadic-functions](https://gobyexample.com/variadic-functions) | [VariadicFunctions](VariadicFunctions/) | init_list/pack/vector routes — `sum(nums...)` spread has NO C++17 form |
-| [waitgroups](https://gobyexample.com/waitgroups) | [Waitgroups](Waitgroups/) | 20-line WaitGroup; the value-capture-vs-loop-variable lesson |
-| [worker-pools](https://gobyexample.com/worker-pools) | [WorkerPools](WorkerPools/) | full `Channel<T>` (bounded, close, range-receive); the `cout`-atomicity lesson |
-| [writing-files](https://gobyexample.com/writing-files) | [WritingFiles](WritingFiles/) | `ofstream`; C++ streams are buffered BY DEFAULT (Go's `os.File` isn't); fsync ≠ flush |
-| [xml](https://gobyexample.com/xml) | [Xml](Xml/) | library: pugixml — Go's struct tags become hand-written marshal/unmarshal |
+| [context](https://gobyexample.com/context) | [Context](Context/) | hand-rolled Context — stdlib has none; `std::optional<time_point>` as the deadline ok-pattern |
+| [spawning-processes](https://gobyexample.com/spawning-processes) | [SpawningProcesses](SpawningProcesses/) | `pipe`+`fork`+`dup2`+`execvp`+`waitpid`; exit-127 convention |
+| [execing-processes](https://gobyexample.com/execing-processes) | [ExecingProcesses](ExecingProcesses/) | `execlp` — stdlib has NO exec/spawn at all |
+| [signals](https://gobyexample.com/signals) | [Signals](Signals/) | `std::signal` + atomic flag; `--selftest` self-raises SIGINT |
+| [exit](https://gobyexample.com/exit) | [Exit](Exit/) | `std::exit` skips destructors = `os.Exit` skips defers |
 
 ## Third-party libraries
 
