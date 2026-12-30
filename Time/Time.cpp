@@ -19,8 +19,14 @@ using namespace std::chrono;
 
 // Go's fmt.Println(t) → "2026-07-28 12:34:56.789 +0000 UTC m=+0.001".
 // time_point prints as an opaque count in C++ (operator<< exists for
-// durations, NOT for time_points pre-C++20) — so: format by hand:
-std::string fmtTime(system_clock::time_point t) {
+// durations, NOT for time_points pre-C++20) — so: format by hand.
+// The parameter is NANOSECOND-qualified, not system_clock::time_point:
+// macOS libc++ makes system_clock TICK IN MICROSECONDS (libstdc++ uses
+// nanoseconds), and a time_point<system_clock, nanoseconds> — which is
+// what `then + nanoseconds(…)` below yields — will NOT implicitly
+// narrow back to microseconds. Widening is implicit, narrowing is not:
+// take the WIDE type and both platforms flow.
+std::string fmtTime(time_point<system_clock, nanoseconds> t) {
     auto ns = duration_cast<nanoseconds>(t.time_since_epoch());
     auto secs = duration_cast<seconds>(ns);
     std::time_t tt = static_cast<std::time_t>(secs.count());

@@ -11,6 +11,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <string_view>  // the single-buffer home for from_chars' input
 
 int main() {
     // Go:   f, _ := strconv.ParseFloat("1.234", 64)
@@ -55,10 +56,16 @@ int main() {
     // returns {ptr, ec}; the fastest option and the closest to
     // strconv's (value, err) SHAPE:
     int num = 0;
-    auto [ptr, ec] = std::from_chars("42x", "42x" + 3, num);   // parse until 'x' stops it
+    // Bind the literal to ONE object first: from_chars reads [first,
+    // last), and ptr - input is UB if the two "42x" literals turn out
+    // to be distinct arrays ([lex.string] leaves pooling unspecified);
+    // clang also refuses literal + 3 outright (-Wstring-plus-int).
+    std::string_view input = "42x";
+    auto [ptr, ec] = std::from_chars(input.data(), input.data() + input.size(),
+                                     num);                      // stops at 'x'
     if (ec == std::errc()) {                                    // errc{} == "no error"
         std::cout << "from_chars: " << num << std::endl;        // 42
-        std::cout << "stopped at offset " << (ptr - "42x") << std::endl;  // 2
+        std::cout << "stopped at offset " << (ptr - input.data()) << std::endl;  // 2
     }
     // from_chars caveat (2024-era compilers): integers are universal;
     // FLOAT support arrived later (gcc 11+; older Apple clang lacks it)

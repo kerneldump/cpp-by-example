@@ -44,7 +44,13 @@ int main(int argc, char* argv[]) {
         std::cout << "bool: " << std::boolalpha << results["bool"].as<bool>() << std::endl;
 
         // Go:   fmt.Println("non-flag arguments:", flag.NArg())
-        const auto& tail = results["positional"].as<std::vector<std::string>>();
+        // Guard with count(): with NO positional args cxxopts leaves
+        // "positional" value-less and .as<>() THROWS option_has_no_value
+        // (exit 1 on bare `make run`!) — while Go's flag.Args() simply
+        // returns an empty slice:
+        std::vector<std::string> tail;
+        if (results.count("positional"))
+            tail = results["positional"].as<std::vector<std::string>>();
         std::cout << "non-flag arguments: " << tail.size() << std::endl;
         // Go:   for i, s := range flag.Args() { fmt.Printf("%d: %s\n", i+1, s) }
         for (std::size_t i = 0; i < tail.size(); ++i)

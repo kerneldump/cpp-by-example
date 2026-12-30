@@ -9,6 +9,11 @@
 #include <filesystem>      // the C++17 answer to Go's os + path/filepath
 #include <fstream>
 #include <iostream>
+#include <unistd.h>        // mkdtemp is DECLARED here (POSIX). It compiles
+                           // on Linux only because libstdc++ pulls
+                           // <unistd.h> in transitively; macOS libc++
+                           // fails: "no member named 'mkdtemp'".
+                           // Include what you use.
 
 namespace fs = std::filesystem;
 

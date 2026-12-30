@@ -44,15 +44,23 @@ int main() {
                                                        // positional init:
                                                        // SAME as Go
     // Go:   person{name: "Alice", age: 30}            — DESIGNATED
-    std::cout << Person{.name = "Alice", .age = 30}   // initializers: C++20
-              << std::endl;                            // (gcc/clang accept
-    std::cout << Person{.name = "Fred"} << std::endl; // them pre-20 as an
-                                                       // extension — omitted
-                                                       // members: default
-                                                       // (age=0 like Go's
-                                                       // zero value))
-    Person ann{.name = "Ann", .age = 40};
-    std::cout << &ann << std::endl;                    // Go's &person{...}:
+    std::cout << Person{"Alice", 30}                  // initializers. The
+              << std::endl;                            // DESIGNATED form
+                                                       // Person{.name =
+    std::cout << Person{"Fred"}                        // "Alice", .age = 30}
+              << std::endl;                            // is C++20 ONLY:
+                                                       // clang accepts it
+                                                       // under -std=c++17
+    Person ann{"Ann", 40};                             // as an extension,
+    std::cout << &ann << std::endl;                    // GCC needs -std=
+                                                       // c++20 — this repo
+                                                       // is C++17, so:
+                                                       // positional init.
+                                                       // Omitted TRAILING
+                                                       // members ("Fred")
+                                                       // value-init: age=0
+                                                       // like Go's zero
+                                                       // value.
                                                        // print the ADDRESS
                                                        // of a real object —
                                                        // &Person{...} on a
@@ -63,7 +71,7 @@ int main() {
     std::cout << jon << std::endl;                     // &{Jon 42}
     delete jon;                                        // Go never asks; C++
 
-    Person s{.name = "Sean", .age = 50};
+    Person s{"Sean", 50};
     std::cout << s.name << std::endl;                  // Sean — field access
     s.age = 51;                                        // mutation: same
     std::cout << s << std::endl;                       // {Sean 51}

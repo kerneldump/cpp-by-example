@@ -40,8 +40,14 @@ $(DEP_DIR)/$(DEP_NAME):
 
 deps: $(DEP_DIR)/$(DEP_NAME)
 
-$(DEP_OBJ): $(DEP_SRC)/pugixml.cpp | $(DEP_DIR)/$(DEP_NAME)
-	$(CXX) -w -O2 -c -o $@ $<
+# pugixml.cpp only EXISTS after the clone. Don't list it as a
+# prerequisite with an order-only `|` clone target: make then demands a
+# rule for a file it has never heard of ("No rule to make target
+# deps/pugixml/src/pugixml.cpp") on a fresh checkout — directory rules
+# only guarantee existence, not which files they create. Depend on the
+# CLONE target itself and compile the path it is known to produce.
+$(DEP_OBJ): $(DEP_DIR)/$(DEP_NAME)
+	$(CXX) $(CXX_STD) -w -O2 -c -o $@ $(DEP_SRC)/pugixml.cpp
 
 $(TARGET): $(SRC) $(DEP_OBJ)
 	$(CXX) $(CXXFLAGS) $(DEP_INC) -o $@ $(SRC) $(DEP_OBJ) $(LDLIBS)
