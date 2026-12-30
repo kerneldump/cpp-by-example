@@ -40,18 +40,34 @@ int main(int argc, char* argv[]) {
         // with the SAME library (httplib::Client), then shut down. In Go
         // you'd do this with httptest.NewServer — no stdlib equivalent,
         // which is its own small tragedy.
+        // THE OLD VERSION ASSERTED NOTHING: it printed `if (auto r = ...)`
+        // results and returned 0 unconditionally — when the bind failed
+        // every Get returned nullopt, BOTH ifs silently skipped, and
+        // `make test` went green printing nothing. That is worse than no
+        // selftest: it manufactures confidence from absence of output.
+        // Real assertions now, exactly like a Go test's want/got:
+        int failures = 0;
+        auto expect = [&](const char* what, bool ok) {
+            std::cout << (ok ? "ok   " : "FAIL ") << what << std::endl;
+            if (!ok) ++failures;
+        };
         std::thread srv([&] { server.listen("127.0.0.1", 8090); });
         std::this_thread::sleep_for(std::chrono::milliseconds(200));  // let it bind
         httplib::Client cli("http://127.0.0.1:8090");
-        if (auto r = cli.Get("/hello"))
-            std::cout << "selftest /hello -> " << r->status << " " << r->body;
-        if (auto r = cli.Get("/headers"))
-            std::cout << "selftest /headers -> " << r->status << " (header dump ok)"
-                      << std::endl;
+        auto rh = cli.Get("/hello");
+        expect("/hello -> 200 body `hello\\n`",
+               rh && rh->status == 200 && rh->body == "hello\n");
+        auto rhdr = cli.Get("/headers");
+        expect("/headers -> 200 dumping request headers",
+               rhdr && rhdr->status == 200 &&
+                   rhdr->body.find("User-Agent") != std::string::npos);
+        auto r404 = cli.Get("/nope");
+        expect("unknown route -> 404 (Go's mux agrees)",
+               r404 && r404->status == 404);
         server.stop();
         srv.join();
-        return 0;
-    }
+        return failures ? 1 : 0;               // make test now FAILS red
+    }                                          //  when routes break
 
     // Go:   http.ListenAndServe(":8090", nil)   — BLOCKS serving.
     // listen() likewise blocks until stop()/signal. Try it:
@@ -61,8 +77,14 @@ int main(int argc, char* argv[]) {
     // Ctrl-C to stop. (Go's version has the same "run it and curl it"
     // manual — the page says so, and so do we.)
     std::cout << "listening on :8090 (make run; Ctrl-C to stop)" << std::endl;
-    server.listen("127.0.0.1", 8090);             // ListenAndServe
-    // Go's error return ("FATAL", err) — httplib's listen returns false
-    // on bind failure (port in use); real servers should check it:
+    bool served = server.listen("127.0.0.1", 8090);   // ListenAndServe
+    if (!served) {
+        // Go checks the error return: `err := http.ListenAndServe(...);
+        // if err != nil { log.Fatal("FATAL", err) }`. httplib's listen()
+        // returns false on bind failure — check it like Go checks err.
+        std::cerr << "FATAL: bind failed (port 8090 in use?)" << std::endl;
+        return 1;
+    }
     std::cerr << "server stopped" << std::endl;
+    return 0;
 }

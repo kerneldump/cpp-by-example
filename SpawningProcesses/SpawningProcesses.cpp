@@ -24,9 +24,10 @@ namespace {
 
 struct Result {
     std::string output;       // captured stdout
-    int exitCode = -1;        // WEXITSTATUS (Go's *exec.ExitError)
-    bool execFailed = false;  // binary never ran (Go's *exec.Error)
-};
+    std::string stderrText;   // Go: *exec.ExitError.Stderr — Output()
+    int exitCode = -1;        //  does NOT print stderr; it parks it
+    bool execFailed = false;  //  in the ERROR OBJECT (binary never ran
+};                           //  = Go's *exec.Error)
 
 // Go:   exec.Command("date").Output()  — run to completion, capture
 // stdout. The syscall choreography, uncommented once so it can be read
@@ -35,11 +36,24 @@ Result run(const std::vector<std::string>& argv) {
     int outfd[2];
     if (::pipe(outfd) != 0) { std::perror("pipe"); std::exit(1); }
 
+    // THE STDERR LEAK v1 had: a forked child INHERITS fd 2, so
+    // `exec.Command("date","-x")` sprayed "date: invalid date '-x'"
+    // straight onto the terminal. Go's Output() never shows that — on
+    // failure it captures stderr into *exec.ExitError.Stderr. We do the
+    // same with a temp FILE, not a pipe: we block in read(stdout) until
+    // EOF, and a child that filled a 64K stderr pipe meanwhile would
+    // deadlock us (the classic two-pipe read-order bug — Go solves it
+    // by pumping each pipe on its own goroutine).
+    char errpath[] = "/tmp/cpp-by-example-stderr-XXXXXX";
+    int errfd = ::mkstemp(errpath);
+
     pid_t pid = ::fork();                            // Go: os.StartProcess
     if (pid < 0) { std::perror("fork"); std::exit(1); }
     if (pid == 0) {                                  // ---- child ----
         ::dup2(outfd[1], STDOUT_FILENO);             // StdoutPipe wiring:
+        if (errfd >= 0) ::dup2(errfd, STDERR_FILENO); //  stderr -> tempfile
         ::close(outfd[0]); ::close(outfd[1]);        //   fd 1 -> our read end
+        if (errfd >= 0) ::close(errfd);
         std::vector<char*> cargv;                    // exec.Command builds
         for (auto& a : argv) cargv.push_back(const_cast<char*>(a.c_str()));
         cargv.push_back(nullptr);                    //   this nullptr list
@@ -56,6 +70,15 @@ Result run(const std::vector<std::string>& argv) {
     ::close(outfd[0]);
     int status = 0;
     ::waitpid(pid, &status, 0);                      // Go: Wait()
+    if (errfd >= 0) {                                // collect the parked
+        ::lseek(errfd, 0, SEEK_SET);                 //  stderr — Go's
+        char ebuf[4096];                             //  ExitError.Stderr,
+        ssize_t en;                                  //  which the Go page
+        while ((en = ::read(errfd, ebuf, sizeof ebuf)) > 0)
+            r.stderrText.append(ebuf, static_cast<size_t>(en));
+        ::close(errfd);
+        ::unlink(errpath);                           //  no litter behind
+    }
     if (WIFEXITED(status)) {
         r.exitCode = WEXITSTATUS(status);            // Go's ExitError.ExitCode()
         r.execFailed = (r.exitCode == 127);          // our *exec.Error marker
@@ -87,6 +110,9 @@ int main() {
     //  "binary that failed", and the port keeps that with the 127 trick:)
     Result badDate = run({"date", "-x"});
     reportErrors("date", badDate);                   // command exit rc = 1
+    // badDate.stderrText now holds "date: invalid date '-x'" — exactly
+    // where Go keeps it (*exec.ExitError.Stderr). The page prints none
+    // of it; v1 leaked it to the terminal via the inherited fd 2.
 
     // ---- Go:   *exec.Error — the command itself isn't found.
     Result missing = run({"this-command-does-not-exist"});

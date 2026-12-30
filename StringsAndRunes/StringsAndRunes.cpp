@@ -23,18 +23,34 @@ Rune decodeRune(const std::string& s, size_t i) {
                (static_cast<unsigned char>(s[i + k]) & 0xC0) == 0x80;  //  Go version
     };                                                //  gets from slicing)
     if (b < 0x80) return {static_cast<char32_t>(b), 1};                    // ASCII
-    if ((b & 0xE0) == 0xC0 && cont(1))                                     // 2-byte
-        return {(static_cast<char32_t>(b & 0x1F) << 6) |
-                static_cast<char32_t>(s[i + 1] & 0x3F), 2};
-    if ((b & 0xF0) == 0xE0 && cont(1) && cont(2))                       // 3-byte
-        return {(static_cast<char32_t>(b & 0x0F) << 12) |                  // THE
-                (static_cast<char32_t>(s[i + 1] & 0x3F) << 6) |            // UTF-8
-                static_cast<char32_t>(s[i + 2] & 0x3F), 3};                // bit
-    if ((b & 0xF8) == 0xF0 && cont(1) && cont(2) && cont(3))        // 4-byte
-        return {(static_cast<char32_t>(b & 0x07) << 18) |                  // layout,
-                (static_cast<char32_t>(s[i + 1] & 0x3F) << 12) |           // the one
-                (static_cast<char32_t>(s[i + 2] & 0x3F) << 6) |           // Go's
-                static_cast<char32_t>(s[i + 3] & 0x3F), 4};               // range
+    // Go's utf8.DecodeRune accepts ONLY the unique minimal form: overlongs,
+    // UTF-16 surrogates D800–DFFF, and anything >U+10FFFF come back as
+    // (RuneError, 1). v1 checked lead-byte prefixes + continuation BITS
+    // only, so 0xC0 0x80 “decoded” to U+0000 and 0xED 0xA0 0x80 “worked”
+    // — the exact class of bug UTF-8 security reviews exist for.
+    if ((b & 0xE0) == 0xC0 && cont(1)) {          // 2-byte (C0/C1 leads are
+        char32_t cp = (static_cast<char32_t>(b & 0x1F) << 6) |
+                       static_cast<char32_t>(static_cast<unsigned char>(s[i + 1]) & 0x3F);
+        if (cp >= 0x80) return {cp, 2};       // else: OVERLONG (C0 80 → U+0000)
+        return {0xFFFD, 1};
+    }
+    if ((b & 0xF0) == 0xE0 && cont(1) && cont(2)) {      // 3-byte — THE
+        char32_t cp = (static_cast<char32_t>(b & 0x0F) << 12) |                 // UTF-8
+                      (static_cast<char32_t>(static_cast<unsigned char>(s[i + 1]) & 0x3F) << 6) |
+                       static_cast<char32_t>(static_cast<unsigned char>(s[i + 2]) & 0x3F);
+        if (cp >= 0x800 && (cp < 0xD800 || cp > 0xDFFF))  // overlong AND the
+            return {cp, 3};                     //  surrogates D800–DFFF out;
+        return {0xFFFD, 1};                     //   Go rejects both outright
+    }
+    if ((b & 0xF8) == 0xF0 && cont(1) && cont(2) && cont(3)) {   // 4-byte
+        char32_t cp = (static_cast<char32_t>(b & 0x07) << 18) |                 // the one
+                      (static_cast<char32_t>(static_cast<unsigned char>(s[i + 1]) & 0x3F) << 12) |
+                      (static_cast<char32_t>(static_cast<unsigned char>(s[i + 2]) & 0x3F) << 6) |
+                       static_cast<char32_t>(static_cast<unsigned char>(s[i + 3]) & 0x3F);
+        if (cp >= 0x10000 && cp <= 0x10FFFF)    // reject overlong AND past-EOF:
+            return {cp, 4};                     //  v1 “decoded” F7 BF BF BF
+        return {0xFFFD, 1};                     //   as U+1FFFFF — no.
+    }
     return {0xFFFD, 1};                                              // bad rune
 }
 
@@ -69,7 +85,9 @@ int main() {
     std::cout << std::endl;
     for (size_t idx = 0; idx < s.size(); ) {
         Rune r = decodeRune(s, idx);
-        std::printf("U+%04X '", r.value);              // Go's %#U:
+        // %04X wants an unsigned int; char32_t is uint_least32_t, which
+        // is unsigned long on some ABIs — passing it uncast is UB there.
+        std::printf("U+%04X '", static_cast<unsigned>(r.value));   // Go's %#U:
         std::cout.write(s.data() + idx, r.width);      // U+0E2A 'ส'
         std::printf("' starts at %zu\n", idx);
         idx += r.width;                                //   (idx advances by
@@ -79,11 +97,23 @@ int main() {
     std::cout << std::endl << "Using DecodeRuneInString" << std::endl;
     for (size_t i = 0, w = 0; i < s.size(); i += w) {
         Rune r = decodeRune(s, i);                     // utf8.DecodeRuneInString
-        std::printf("U+%04X '", r.value);
+        std::printf("U+%04X '", static_cast<unsigned>(r.value));
         std::cout.write(s.data() + i, r.width);
         std::printf("' starts at %zu\n", i);
         w = r.width;                                   // w = width (Go's loop
         examineRune(r.value);                          //   variable w — ported)
+    }
+
+    // Go's decoder REJECTS what v1 of this one accepted — see the range
+    // checks in decodeRune. utf8.DecodeRune on these three inputs returns
+    // (RuneError, 1); ours now returns {0xFFFD, 1} identically:
+    for (const char* bad : {"\xC0\x80",              // overlong U+0000
+                            "\xED\xA0\x80",          // surrogate half
+                            "\xF7\xBF\xBF\xBF"}) {    // past U+10FFFF
+        Rune r = decodeRune(bad, 0);
+        std::printf("reject %zd-byte input → U+%04X width %d (Go: RuneError)\n",
+                    std::char_traits<char>::length(bad),
+                    static_cast<unsigned>(r.value), r.width);
     }
 
     // What you ship in real code instead of the decoder above:

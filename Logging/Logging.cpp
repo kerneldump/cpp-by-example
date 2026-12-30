@@ -17,30 +17,48 @@
 #include <sstream>
 #include <string>
 
-// Our `log.Logger`: destination + prefix + flags, mutex-guarded (the
-// std log package is goroutine-safe; so is std::cerr — interleaving
-// writes is a real hazard any logger must solve).
+// Our `log.Logger`: destination + prefix + flags, mutex-guarded. ONE
+// mutex for ALL loggers (gLogMutex below), not one per instance: the
+// Go log package puts a sync.Mutex inside each *log.Logger, yet two
+// Go loggers sharing os.Stderr still never interleave — because a
+// Logger formats its whole line and lands it as ONE w.Write, and a
+// single write(2) is one kernel trip. C++ has no such line-of-defense:
+// `out_ << a << b << c` is a SEQUENCE of unlocked stream ops, so two
+// Loggers each holding a PRIVATE mutex can still tear a line (the
+// Goroutines topic's cout race, wearing a logger's clothes).
+std::mutex gLogMutex;
+
 class Logger {
 public:
     Logger(std::ostream& out, std::string prefix, bool stampTime, bool stampMicro)
         : out_(out), prefix_(std::move(prefix)), time_(stampTime), micro_(stampMicro) {}
 
     void println(const std::string& msg) {                 // log.Println
-        std::lock_guard<std::mutex> lock(mu_);              // safe like Go's
+        std::lock_guard<std::mutex> lock(gLogMutex);       // shared, not mu_
         std::string line = prefix_;
         if (time_) {
             // log.LstdFlags (date+time) / Lmicroseconds — our chrono
             // version of the flag bits (strftime is the POSIX scribe):
             auto now = std::chrono::system_clock::now();
             std::time_t t = std::chrono::system_clock::to_time_t(now);
+            std::tm tmv{};
+            // localtime_r, NOT std::localtime: the standard version hands
+            // back a pointer to a SHARED static tm — two threads logging
+            // at once race on it (and it can return nullptr). _r =
+            // reentrant, caller-owned struct. Same for gmtime_r below.
+            // (Unqualified: the _r pair are POSIX, so libstdc++ keeps them
+            //  outside namespace std — `::localtime_r` also works.)
+            if (!localtime_r(&t, &tmv)) { out_ << line << msg << std::endl; return; }
             char buf[32];
-            std::strftime(buf, sizeof buf, "%Y/%m/%d %H:%M:%S", std::localtime(&t));
+            std::strftime(buf, sizeof buf, "%Y/%m/%d %H:%M:%S", &tmv);
             line += buf;
             if (micro_) {
                 auto us = std::chrono::duration_cast<std::chrono::microseconds>(
                               now.time_since_epoch()).count() % 1000000;
                 char frac[16];
-                std::snprintf(frac, sizeof frac, ",%06d", static_cast<int>(us));
+                // PERIOD, not comma — log.Lmicroseconds prints
+                // 2009/11/10 23:00:00.000123; a comma there was ours.
+                std::snprintf(frac, sizeof frac, ".%06d", static_cast<int>(us));
                 line += frac;                        // log.Lmicroseconds
             }
             line += " ";
@@ -49,7 +67,7 @@ public:
     }
 
     void setPrefix(std::string p) {                        // log.SetPrefix
-        std::lock_guard<std::mutex> lock(mu_);
+        std::lock_guard<std::mutex> lock(gLogMutex);
         prefix_ = std::move(p);
     }
 
@@ -57,21 +75,26 @@ private:
     std::ostream& out_;
     std::string prefix_;
     bool time_, micro_;
-    std::mutex mu_;                                        // std::mutex, not
 };                                                       //   sync.Mutex:
                                                           //   same, from <mutex>
 
 int main() {
-    // Go:   log.Println("standard logger")  — the default logger writes
-    // to stderr WITH timestamp. stdlib equivalent: none — so the first
-    // thing every C++ project writes is exactly this 40-line file.
-    Logger standard(std::cout, "", true, false);
+    // Go:   log.Println("standard logger")  — the DEFAULT logger writes
+    // to STDERR with a timestamp (os.Stderr, not Stdout — diagnostics go
+    // to fd 2 so `prog 2>/dev/null` silences them and `| grep` still
+    // sees errors). stdlib C++ equivalent: none — so the first thing
+    // every C++ project writes is exactly this 60-line file.
+    Logger standard(std::cerr, "", true, false);
     standard.println("standard logger");
 
-    Logger micro(std::cout, "", true, true);               // SetFlags(Lmicroseconds)
+    Logger micro(std::cerr, "", true, true);               // SetFlags(Lmicroseconds)
     micro.println("with micro");
 
     // Go:   mylog := log.New(os.Stdout, "my:", log.LstdFlags)
+    // NOTE mylog goes to STDOUT — Go's page picks os.Stdout here; the
+    // destination is a CONSTRUCTOR ARGUMENT, that's what makes the
+    // whole design. (The old port printed it to cout while the comment
+    // claimed stderr — now both agree, per-instance.)
     Logger mylog(std::cout, "my:", true, false);
     mylog.println("from mylog");
 
@@ -87,7 +110,10 @@ int main() {
     std::ostringstream buf;
     Logger buflog(buf, "buf:", true, false);
     buflog.println("hello");
-    std::cout << "from buflog:" << buf.str() << std::endl;
+    // NO trailing endl: buf.str() already ends in "\n" (println ended
+    // with one), and Go's fmt.Print does not add a newline either —
+    // std::endl here printed a stray blank line fmt.Print never makes.
+    std::cout << "from buflog:" << buf.str();
 
     // Go:   slog.NewJSONHandler(os.Stderr, nil) — STRUCTURED logging:
     // fields as key-value pairs emitted as JSON. stdlib C++ has no JSON
@@ -97,9 +123,12 @@ int main() {
                        const std::string& fields) {
         auto now = std::chrono::system_clock::now();
         std::time_t t = std::chrono::system_clock::to_time_t(now);
-        char ts[32];
-        std::strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", std::gmtime(&t));
-        std::cout << "{\"time\":\"" << ts << "\",\"level\":\"" << level
+        std::tm tmv{};
+        if (!gmtime_r(&t, &tmv))                           // static-buffer
+            return;                                          //  race fix again:
+        char ts[32];                                         //  gmtime_r, not
+        std::strftime(ts, sizeof ts, "%Y-%m-%dT%H:%M:%SZ", &tmv);   //  gmtime
+        std::cerr << "{\"time\":\"" << ts << "\",\"level\":\"" << level
                   << "\",\"msg\":\"" << msg << "\"" << fields << "}" << std::endl;
     };
     slogLine("INFO", "hi there", "");                      // myslog.Info("hi there")

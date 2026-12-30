@@ -37,18 +37,30 @@ URL parseURL(const std::string& s) {
         u.userinfo = auth.substr(0, a);          // user:pass (u.User)
         auth = auth.substr(a + 1);
     }
-    // net.SplitHostPort, LAST colon (IPv6 hosts contain colons — the
-    // bracket check below is Go's too, simplified):
+    // net.SplitHostPort, LAST colon. IPv6 hosts contain colons, so the
+    // split colon must come AFTER the ']' that closes the bracketed
+    // host — checking merely "no ] anywhere" left "[::1]:5432" whole
+    // with an empty port (Go's SplitHostPort gives host "[::1]", port
+    // "5432"; it strips the brackets from the returned host too):
     if (auto c = auth.rfind(':'); c != std::string::npos &&
-        auth.find(']') == std::string::npos) {
+        (auth.find(']') == std::string::npos || c > auth.find(']'))) {
         u.host = auth.substr(0, c);              // host.com
         u.port = auth.substr(c + 1);             // 5432
+        if (u.host.size() > 1 && u.host.front() == '[' &&
+            u.host.back() == ']')                // "[::1]" → "::1", as
+            u.host = u.host.substr(1, u.host.size() - 2);  //  SplitHostPort
     } else {
         u.host = auth;                           // no port → Go gives ""
     }
     if (slashPos < std::min(qPos, fPos))         // /path
         u.path = s.substr(slashPos, std::min(qPos, fPos) - slashPos);
-    if (qPos <= fPos) u.query = s.substr(qPos + 1, fPos - qPos - 1);
+    // Existence FIRST, then order: at() returns s.size() for ABSENT
+    // delimiters, so the old `qPos <= fPos` was TRUE when both were
+    // missing — substr(size()+1, SIZE_MAX) threw std::out_of_range on
+    // every query-less URL (latent: main only parsed the k=v one).
+    // substr(pos > size()) THROWS; substr(pos == size()) returns "".
+    if (qPos < s.size() && qPos < fPos)          // ?query
+        u.query = s.substr(qPos + 1, fPos - qPos - 1);
     if (fPos < s.size() && s[fPos] == '#')       // #f
         u.fragment = s.substr(fPos + 1);
     return u;
@@ -119,4 +131,17 @@ int main() {
     // stdlib-absent feature; and no WHATWG conformance either (Go's
     // url.Parse is RFC-blessed; ada is the C++ library that matches
     // Go's confidence, used by Node's URL today).
+
+    // Regression guard for both bugs above: a URL with NO query and NO
+    // fragment used to throw std::out_of_range (absent-delimiter
+    // sentinels slipped through the slicing math), and an IPv6 host
+    // with a port lost its port. Go's url.Parse handles both fine:
+    URL plain = parseURL("http://example.com/path");      // used to THROW
+    std::cout << "no-query url: " << plain.scheme << "://"
+              << plain.host << plain.path
+              << " query-len=" << plain.query.size()
+              << " frag-len=" << plain.fragment.size() << std::endl;
+    URL v6 = parseURL("http://[::1]:5432/db");             // used to lose :5432
+    std::cout << "ipv6 url: host=" << v6.host << " port=" << v6.port
+              << " path=" << v6.path << std::endl;         // host=::1 port=5432
 }

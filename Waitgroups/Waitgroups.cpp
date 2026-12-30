@@ -31,21 +31,42 @@ class WaitGroup {                                // sync.WaitGroup, verbatim
         if (counter_ == 0)                       //   was invented to kill
             cv_.notify_all();                    //   is made unpossible
     }                                            //   at the type level
-    void wait() {                                // wg.Wait()
-        std::unique_lock<std::mutex> lk(m_);
-        cv_.wait(lk, [&] { return counter_ == 0; });
+    void wait() {                                // wg.Wait() — BUT waiting
+        std::unique_lock<std::mutex> lk(m_);     //  for counter==0 is NOT
+        cv_.wait(lk, [&] { return counter_ == 0; });   //  the whole story
+        // counter==0 means every task CALLED done() — each thread is by
+        // now still RUNNING: unwinding its frame, destroying the captured
+        // fn. v1 detached and let main() proceed: exit() then destroyed
+        // globals underneath live threads (the teardown race TSan flags;
+        // it bites for real the moment fn touches a static). Go cannot
+        // have this bug — goroutines aren't OS threads. Ours are, so
+        // Wait() finishes the job as the COLLECTIVE JOIN it is claimed
+        // to be: hand the threads out, join them OFF-LOCK (done() is
+        // already past its lock; join needs none — holding m_ here
+        // would deadlock any tail that calls add()/done()).
+        std::vector<std::thread> tails;
+        tails.swap(threads_);
+        lk.unlock();
+        for (auto& t : tails) t.join();
     }
     void go(std::function<void()> fn) {          // wg.Go(func(){…}) —
         add();                                   //  the Go 1.25 API this
-        std::thread([this, fn = std::move(fn)] { //  page demonstrates:
-            fn();                                //  Add+launch+Done in
-            done();                              //  one call. THE
-        }).detach();                             //  detach(): WHO joins?
-    }                                            //  Nobody — wg.Wait() is
-  private:                                       //  the join, collectively
-    std::mutex m_;
-    std::condition_variable cv_;
-    int counter_ = 0;
+        std::lock_guard<std::mutex> lk(m_);      //  page demonstrates:
+        threads_.emplace_back([this, fn = std::move(fn)] {   //  Add+launch+
+            fn();                                //  Done in one call —
+            done();                              //  and NO detach(): the
+        });                                      //  threads live here until
+    }                                            //  wait() joins them.
+    ~WaitGroup() {                               // forgotten wait()? Go's
+        for (auto& t : threads_) {               //  WaitGroup just leaks
+            if (t.joinable()) t.join();          //  goroutines with the
+        }                                        //  process; a member
+    }                                            //  vector of JOINABLE
+  private:                                       //  threads destroys as
+    std::mutex m_;                               //  std::terminate — mop
+    std::condition_variable cv_;                 //  up instead (a hung
+    int counter_ = 0;                            //  fn hangs ~WaitGroup
+    std::vector<std::thread> threads_;           //  too: honest trade).
 };
 
 // Go:   func worker(id int) { Printf("Worker %d starting\n", id);

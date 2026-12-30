@@ -75,8 +75,22 @@ int main() {
     std::atomic<bool> stop1{false};               // (our note* above, solved
     std::thread tick1([&] {                       //   honestly: stop flag)
         for (int i = 1; !stop1; ++i) {
-            std::this_thread::sleep_until(start + i * ms(200));
-            limiter.send(clock_type::now());
+            // Chunked sleep so stop1 takes effect in ~10ms, not after a
+            // full 200ms grace iteration — and, unlike sleep_until,
+            // interruptible when the process is shutting down.
+            auto due = start + i * ms(200);
+            while (clock_type::now() < due && !stop1)
+                std::this_thread::sleep_for(ms(10));
+            if (stop1) break;
+            // try_send, NOT blocking send — this is literally Go's
+            // time.Tick contract: “if the code executing in the
+            // receiving for loop is slow, … the receiving goroutine may
+            // drop tick values.” A BLOCKING send here deadlocked join()
+            // whenever main lagged a tick behind (send #7 parked on a
+            // full cap-1 bucket that would never drain — stop1 alone
+            // cannot wake a condvar). Drop-the-tick matches Go AND
+            // removes the hang: tick1 can never block.
+            limiter.try_send(clock_type::now());
         }
     });
 
@@ -102,14 +116,18 @@ int main() {
     std::atomic<bool> stop2{false};
     std::thread tick2([&] {
         for (int i = 1; !stop2; ++i) {
-            std::this_thread::sleep_until(start2 + i * ms(200));
+            auto due = start2 + i * ms(200);
+            while (clock_type::now() < due && !stop2)   // chunked: stop2 in
+                std::this_thread::sleep_for(ms(10));     //  ~10ms, not +200ms
+            if (stop2) break;
             // Go's refill goroutine BLOCKS sending into a full limiter
             // (parking the goroutine = the credit-saturated behavior).
             // try_send + drop is the equivalent outcome without a park:
             // a token arriving into a full credit bucket is discarded
             // either way (Go parks, we drop; the CONSUMER-visible rate
-            // is identical). Note the difference you'd document in a
-            // real design review:
+            // is identical — and, unlike the old blocking send in tick1,
+            // tick2 can never be stuck in join()). Note the difference
+            // you'd document in a real design review:
             bursty.try_send(clock_type::now());
         }
     });

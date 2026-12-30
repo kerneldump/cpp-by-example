@@ -17,25 +17,34 @@
 #include <thread>
 
 namespace {
-// What the handler is ALLOWED to touch: an atomic store. (Strictly,
-// the standard only blesses volatile sig_atomic_t; std::atomic<bool>
-// is lock-free on every real platform, and production C++ uses
-// signalfd/self-pipe/eventfd on Linux — the "wake a select()" trick.)
+// What the handler is ALLOWED to touch: an atomic store. The standard
+// ([support.runtime]) blesses exactly ONE type for handler writes —
+// volatile sig_atomic_t — plus any std::atomic whose is_always_lock_free
+// is true (a plain lock-free atomic is fine, a CAS-loop one is UB in a
+// handler). Both below are chosen to that rule; production C++ adds
+// signalfd/self-pipe/eventfd on Linux — the “wake a select()” trick.
 std::atomic<bool> gotSignal{false};
-int signalNumber = 0;
+volatile std::sig_atomic_t signalNumber = 0;
 // (Go's signal.Notify wakes a channel; the poll loop below plays the
 //  role of the channel receive — see the <-ctx.Done() port.)
 
 // Go:   signal.Notify(ch, SIGINT, SIGTERM) registers a handler that
 // feeds a channel. Our handler: record + wake the waiter.
 extern "C" void handler(int sig) {
-    signalNumber = sig;                 // benign race by design (the
-    gotSignal.store(true);              //   handler may fire mid-store)
-}
+    signalNumber = sig;                 // sig_atomic_t: one aligned store,
+    gotSignal.store(true);              //  the atomic unit C promises across
+}                                       //  an async signal — plain int here
+                                        //  was UB, not a “benign race”
 }  // namespace
 
 int main(int argc, char** argv) {
     bool selftest = argc > 1 && std::strcmp(argv[1], "--selftest") == 0;
+
+    // The getSignal flag must be LOCK-FREE to be signal-safe at all —
+    // the standard draws the line exactly here (a CAS-loop atomic is
+    // UB to touch from a handler). Compile-time proof instead of hope:
+    static_assert(std::atomic<bool>::is_always_lock_free,
+                  "atomic<bool> must be lock-free to be signal-safe");
 
     // Go:   ctx, stop := signal.NotifyContext(bg, SIGINT, SIGTERM)
     //       defer stop()

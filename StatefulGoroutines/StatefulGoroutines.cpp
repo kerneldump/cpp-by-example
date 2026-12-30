@@ -41,19 +41,35 @@ class Channel {                                // our Channel + close()
     }
     T receive() {                              // blocking pop (resp channels)
         std::unique_lock<std::mutex> lk(m_);
-        cv_.wait(lk, [&] { return !q_.empty(); });
+        // closed_ MUST be in the predicate: without it, close() on an
+        // EMPTY channel leaves every parked receiver asleep forever —
+        // the cv deadlock the Timers topic warns about, channel edition.
+        // Go hands back the ZERO VALUE with ok=false for a closed,
+        // drained channel; we return T{} — no ok here, that's the
+        // divergence to remember (v, ok := <-ch has TWO answers).
+        cv_.wait(lk, [&] { return closed_ || !q_.empty(); });
+        if (q_.empty()) return T{};            // closed & drained → zero value
         T v = std::move(q_.front()); q_.pop_front();
-        return v;
-    }
-    void send(T v) {                           // resp channels have room, so
-        while (!try_send(std::move(v)))         //  this never spins; a full
-            std::this_thread::yield();          //  queue would (documented)
+        cv_.notify_all();                      // ONE cv serves receivers
+        return v;                              //  AND senders: a pop may
+    }                                          //  free room for a parker
+    void send(T v) {                           // blocking push (resp sends).
+        std::unique_lock<std::mutex> lk(m_);   //  v1 looped try_send+yield:
+        // (1) after close() that spun FOREVER (try_send refuses closed
+        // channels, so the yield never helps — join() hangs); (2) worse,
+        // each retry passed std::move(v) — the FIRST failed attempt had
+        // already moved-from v, so attempt #2 would have queued a husk.
+        // A cv wait under the lock is what Go's runtime parking models.
+        cv_.wait(lk, [&] { return closed_ || q_.size() < cap_; });
+        if (closed_) return;                   // Go panics on send-after-
+        q_.push_back(std::move(v));            //  close; we drop (storm
+        cv_.notify_all();                      //  safety, noted)
     }
     void close() {                             // Go: close(ch) — the CLOSE
         std::lock_guard<std::mutex> lk(m_);     //  half of ClosingChannels
         closed_ = true;                         //  finally earns its keep
-        cv_.notify_all();                       //  (see shutdown below)
-    }
+        cv_.notify_all();                       // — notify_all, not one:
+    }                                           //  parked receivers AND
     bool closedAndEmpty() {                    // service's exit predicate:
         std::lock_guard<std::mutex> lk(m_);     //  "closed AND drained" —
         return closed_ && q_.empty();           //  range-over-channel's end
@@ -118,9 +134,9 @@ int main() {
             } else {
                 Channel<int> resp(1);
                 if (reads.try_send(readOp{key, &resp})) {
-                    ++readOps;
                     resp.receive();                             //  <-read.resp
-                } else break;
+                    ++readOps;         // AFTER the reply — Go's page counts
+                } else break;          //  the op once the read COMPLETED
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(1));  // Sleep
         }

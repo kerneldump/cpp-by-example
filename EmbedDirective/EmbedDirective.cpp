@@ -7,8 +7,10 @@
 // it — proposals exist (std::embed / P2552) but none has been adopted.
 // This example says so and shows the two real-world workarounds.
 
+#include <cstdio>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 
@@ -17,13 +19,15 @@
 // Simple, but NOT what embed does — the file must exist on disk next
 // to the binary at run time, which is exactly the deployment pain
 // //go:embed was invented to remove (Go binaries are single-file).
-std::string readFile(const std::string& path) {
+std::optional<std::string> readFile(const std::string& path) {
     std::ifstream f(path);
-    if (!f) return "";                    // Go: if err != nil { ... }
-    std::ostringstream ss;
-    ss << f.rdbuf();
-    return ss.str();
-}
+    if (!f) return std::nullopt;          // Go: return nil, err — v1
+    std::ostringstream ss;                //  returned "" here, which made
+    ss << f.rdbuf();                      //  a ZERO-BYTE file look exactly
+    return ss.str();                      //  like a MISSING one (Go's
+}                                         //  ([]byte, error) never conflates
+                                          //  them: err says "no file",
+                                          //  len(b)==0 says "empty file")
 
 // ---------------------------------------------------------------------------
 // Workaround 2 (the true embed equivalent, described): BUILD-TIME code
@@ -43,14 +47,26 @@ int main() {
     // For a learning example, running from the topic directory is fine,
     // so workaround 1's "file next to the binary" condition holds:
     //   make run            (cwd == this topic dir)
-    std::string data = readFile("payload.txt");
-    if (data.empty()) {
+    auto data = readFile("payload.txt");
+    if (!data) {                          // nullopt = could not OPEN, not
         std::cout << "payload.txt not found — run via `make run` from this dir"
-                  << std::endl;
-        return 1;
+                  << std::endl;           //  "empty" — the whole point of
+        return 1;                         //  the optional return
     }
-    std::cout << "embedded (well, READ) " << data.size() << " bytes:" << std::endl;
-    std::cout << data;
+    std::cout << "embedded (well, READ) " << data->size() << " bytes:" << std::endl;
+    std::cout << *data;
+
+    // The distinction v1 could not make, demonstrated (a 0-byte
+    // payload.txt used to print "not found"):
+    std::FILE* probe = std::fopen("empty-probe", "w");   // create 0 bytes
+    if (probe) std::fclose(probe);
+    std::cout << "0-byte file:  " << (readFile("empty-probe") ? "found, 0 bytes"
+                                                              : "NOT FOUND")
+              << std::endl;
+    std::remove("empty-probe");
+    std::cout << "missing file: " << (readFile("no-such-file") ? "found"
+                                                                : "NOT FOUND")
+              << std::endl;
 
     // The Go line this whole file stands in for:
     //     //go:embed payload.txt

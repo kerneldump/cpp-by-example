@@ -79,10 +79,15 @@ int main() {
     auto t = system_clock::now();
 
     // ---- Go: t.Format(time.RFC3339) → 2026-…T21:17:21Z ----
-    // RFC3339 = "2006-01-02T15:04:05Z07:00"; UTC prints "Z". strftime's
-    // %z gives "+0000" (NO colon, no Z) — the small lie every port eats:
-    std::string z = format("%z", t);
-    p(format("%Y-%m-%dT%H:%M:%S", t) + (z == "+0000" ? "Z" : z));
+    // RFC3339 = "2006-01-02T15:04:05Z07:00"; UTC prints "Z". We build
+    // tm via gmtime_r, so the instant IS UTC by construction — append
+    // "Z" directly. Do NOT derive the offset from %z: on macOS/BSD,
+    // strftime("%z") reports the process LOCAL offset (e.g. "-0800")
+    // regardless of gmtime, giving a UTC clock face stamped with a
+    // local zone — hours wrong — and "-0800" (no colon) isn't valid
+    // RFC 3339 anyway (Go wants Z or ±HH:MM). The tm's zone is known
+    // (UTC); don't ask the libc for the machine's.
+    p(format("%Y-%m-%dT%H:%M:%S", t) + "Z");
 
     // ---- Go: time.Parse(RFC3339, "2012-11-01T22:08:41+00:00") ----
     // strptime's %z won't take the COLON in "+00:00" (BSD) — port parses

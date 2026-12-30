@@ -12,10 +12,21 @@
 // std::threads is a red alert; ten thousand goroutines is a Tuesday.
 #include <chrono>
 #include <iostream>
+#include <mutex>
 #include <thread>
 #include <vector>
 
+std::mutex printMx;                       // why? see worker() below
+
 void worker(int id) {
+    // cout << a << b << c is a SEQUENCE of separate insertions, and
+    // NOTHING makes it atomic per line: two workers interleaving was
+    // OBSERVED here as "hello from goroutine hello from goroutine 1".
+    // Go's fmt.Println formats into a pooled buffer and lands it as
+    // ONE write(2), which is why its lines never tear — C++ buys the
+    // same guarantee with a mutex (WorkerPools has the identical fix).
+    // Unlocked concurrent cout is ALSO a ThreadSanitizer race.
+    std::lock_guard<std::mutex> lk(printMx);
     std::cout << "hello from goroutine " << id << std::endl;
     // Go's example sleeps briefly so the main goroutine doesn't exit
     // first; here that's handled properly with join() — see below.

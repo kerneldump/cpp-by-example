@@ -72,10 +72,17 @@ int main() {
     // only hands data to the OS (page cache) — NOT on disk. Same word,
     // two depths, and the confusion is a durability bug in the making:
     f.flush();                                             // ofstream::flush
-    ::fsync(::open((tmp / "dat2").c_str(), O_RDONLY));    //   + REAL fsync
-                                                          //   (POSIX; the
-                                                          //   stdlib has no
-                                                          //   Sync at all)
+    {                                                    //   + REAL fsync
+        int dfd = ::open((tmp / "dat2").c_str(), O_RDONLY);   // (POSIX; the
+        check(dfd >= 0, "dat2 re-open");                 //  stdlib has no
+        check(::fsync(dfd) == 0, "dat2 fsync");          //   Sync at all)
+        ::close(dfd);                                    // v1 LEAKED this fd:
+    }                                                    //  descriptors are a
+                                                         //  finite per-process
+                                                         //  resource — Go's
+                                                         //  f.Sync() wraps
+                                                         //  fsync(fd) on the
+                                                         //  fd it ALREADY has
 
     // ---- Go: w := bufio.NewWriter(f) … w.Flush() ----
     // In C++ you'd write NOTHING HERE — f is already buffered (that's

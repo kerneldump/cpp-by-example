@@ -22,13 +22,32 @@ int main() {
     auto res = cli.Get("/");
 
     if (!res) {                          // err != nil
-        std::cout << "Error: connection failed (is the network up?)"
-                  << std::endl;
+        // This is the ONLY topic in the whole repo whose `make test`
+        // touches the internet — Go's page uses example.com too, but
+        // Go test culture would use httptest + a local server. When
+        // even the TCP connect fails (httplib's stand-in for a
+        // net.Dial error) the likely cause is an offline machine, not
+        // broken code: report SKIP and exit 0 so the suite stays green
+        // offline. Anything past connect (TLS, protocol, timeout
+        // mid-request) is a real failure: print httplib's error name
+        // — Go's `if err != nil { fmt.Println("Error:", err) }`.
+        auto err = res.error();
+        if (err == httplib::Error::Connection ||
+            err == httplib::Error::ConnectionTimeout) {
+            std::cout << "SKIP: no route to example.com (offline?)"
+                      << std::endl;
+            return 0;
+        }
+        std::cout << "Error: " << httplib::to_string(err) << std::endl;
         return 1;
     }
 
     // Go:   fmt.Println("Status Code:", resp.StatusCode)
     std::cout << "Status Code: " << res->status << std::endl;    // 200
+    if (res->status != 200) {            // the selftest this file lacked:
+        std::cout << "FAIL: expected 200" << std::endl;   //  a 500 here is
+        return 1;                        //  an error, not a demo
+    }
 
     // Go:   body, _ := io.ReadAll(resp.Body); fmt.Println("Body length:", len(body))
     std::cout << "Body length: " << res->body.size() << " bytes" << std::endl;

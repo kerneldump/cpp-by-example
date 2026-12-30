@@ -21,8 +21,12 @@ int main() {
     // Go:   base, _ := os.MkdirTemp("", "dir")
     // std::filesystem has NO MkdirTemp — temp names are POSIX:
     char tmpl[] = "/tmp/dir-XXXXXX";            // mkdtemp mutates this buffer
-    const char* base = ::mkdtemp(tmpl);         // Go's os.MkdirTemp in one call
-    std::cout << "created temp dir: " << base << std::endl;
+    const char* base = ::mkdtemp(tmpl);         // Go's os.MkdirTemp in one
+    if (!base) { std::perror("mkdtemp"); return 1; }   //  call — but it
+    std::cout << "created temp dir: " << base << std::endl;   // returns NULL on
+                                                       //  failure (v1 printed
+                                                       //  "(null)" then built
+                                                       //  a path from it)
 
     // Go:   file, _ := os.CreateTemp(base, "file")
     // No stdlib temp-file creator either; deterministic name inside the
@@ -46,8 +50,13 @@ int main() {
     // Go:   info, _ := os.Stat(path); info.Size() / info.IsDir()
     std::error_code ec;
     auto size = fs::file_size(fs::path(base) / "test.txt", ec);
-    std::cout << "size: " << size << " bytes, is dir: "
-              << fs::is_directory(fs::path(base) / "test.txt") << std::endl;
+    // v1 passed ec and then IGNORED it — checking it is the whole point
+    // of the overload (Go's `if err != nil`), and the next line called
+    // the THROWING is_directory with no ec at all: one error style per
+    // statement, pick one and finish the job.
+    if (ec) { std::cerr << "stat: " << ec.message() << "\n"; return 1; }
+    bool isDir = fs::is_directory(fs::path(base) / "test.txt", ec);
+    std::cout << "size: " << size << " bytes, is dir: " << isDir << std::endl;
     // NOTE the error_code argument: without it, fs throws on missing
     // files; with it, you get Go's (value, err) tuple style.
 

@@ -9,11 +9,60 @@
 // Try:   make run ARGS="ping -n 3"
 //        make run ARGS="pong"
 //        make run ARGS="pong -c custom"
+#include <algorithm>
+#include <cstdlib>
 #include <functional>
 #include <iostream>
 #include <map>
 #include <string>
 #include <vector>
+
+namespace {
+
+// flag.FlagSet.Parse(args) with flag.ExitOnError, hand-rolled for the
+// one kind of flag these pages use: flags that TAKE A VALUE. v1's
+// hand-scan (`++i` over `i + 1 < size()`) got four things wrong at
+// once: it re-examined the consumed VALUE as a flag name next lap;
+// `ping -n` (value missing) silently kept the default instead of
+// exiting; `ping -bad` vanished instead of exiting — the Go page
+// SHOWS these failures; and `ping -n notanumber` let std::stoi throw
+// std::invalid_argument out of main (an abort, not a message).
+struct Parsed { std::map<std::string, std::string> flags; };
+
+void fail(const std::string& verb, const std::string& msg) {
+    std::cerr << verb << ": " << msg << "\n";   // ExitOnError = print to
+    std::exit(2);                               //  stderr, exit 2 — Go's
+}                                               //  numbers, not our 1
+
+Parsed parseFlags(const std::string& verb,
+                  const std::vector<std::string>& known,
+                  const std::vector<std::string>& args) {
+    Parsed p;
+    for (std::size_t i = 0; i < args.size(); ) {
+        const std::string& a = args[i];
+        if (a.empty() || a[0] != '-') break;    // Go stops flag parsing
+        std::string name = a, value;            //  at the FIRST
+        auto eq = a.find('=');                  //  POSITIONAL arg —
+        bool inlineValue = eq != std::string::npos;   //  everything after
+        if (inlineValue) {                      //  is FlagSet.Args().
+            name = a.substr(0, eq);             //  (-n never fires in
+            value = a.substr(eq + 1);           //   `ping x -n 3`)
+        }
+        if (std::find(known.begin(), known.end(), name) == known.end())
+            fail(verb, "flag provided but not defined: " + name);
+        if (!inlineValue) {
+            if (i + 1 >= args.size()) fail(verb, "flag needs an argument: " + name);
+            value = args[i + 1];
+            i += 2;                             // CONSUME the value — v1's
+        } else {                                //  ++i left it to be
+            i += 1;                             //  re-scanned as a flag
+        }
+        p.flags[name] = value;
+    }
+    return p;
+}
+
+}  // namespace
 
 // Go's pattern: one config struct shared by all subcommands. Plain
 // struct here — in Go each FlagSet WRITES into the shared config;
@@ -24,9 +73,16 @@ int main(int argc, char* argv[]) {
     // ping handler: scans argv for "-n <count>" (Go's flag syntax is
     // -n 3 or -n=3; we accept "-n" + next arg), default 3.
     auto pingCmd = [](const std::vector<std::string>& args) {
-        int count = 3;
-        for (std::size_t i = 0; i + 1 < args.size(); ++i)
-            if (args[i] == "-n") count = std::stoi(args[i + 1]);
+        int count = 3;                                        // pingN :=
+        auto p = parseFlags("ping", {"-n"}, args);            //  fs.Int("n",3)
+        if (auto f = p.flags.find("-n"); f != p.flags.end()) {
+            try {
+                count = std::stoi(f->second);
+            } catch (const std::exception&) {                 // Go's parse
+                fail("ping", "invalid value \"" + f->second   //  error, near
+                       + "\" for flag -n: parse error");      //  verbatim
+            }
+        }
         std::cout << "pinging server for " << count << " times" << std::endl;
     };
 
@@ -34,9 +90,9 @@ int main(int argc, char* argv[]) {
     //       customValue := pongFS.String("c", "", "custom value")
     // config default "" ⇒ "default value"; any -c value ⇒ custom.
     auto pongCmd = [](const std::vector<std::string>& args) {
-        std::string custom;
-        for (std::size_t i = 0; i + 1 < args.size(); ++i)
-            if (args[i] == "-c") custom = args[i + 1];
+        auto p = parseFlags("pong", {"-c"}, args);
+        auto f = p.flags.find("-c");                          // config
+        std::string custom = f == p.flags.end() ? "" : f->second;   //  default ""
         std::cout << (custom.empty() ? "ponging with default value"
                                      : "ponging with custom value: " + custom)
                   << std::endl;

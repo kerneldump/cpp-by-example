@@ -23,11 +23,19 @@ using namespace std::chrono;
 
 std::mutex ioM_;                                 // SEE THE BUG BELOW:
 void println(const std::string& s) {             //  Go's fmt.Println is
-    std::lock_guard<std::mutex> lk(ioM_);        //  ATOMIC PER LINE (fmt
-    std::cout << s << '\n';                      //  holds a global lock);
-}                                                //  C++'s cout is thread-
-                                                 //  SAFE (no race) but NOT
-                                                 //  atomic — two threads'                                                 //
+    std::lock_guard<std::mutex> lk(ioM_);        //  ATOMIC PER LINE — not
+    std::cout << s << '\n';                      //  because fmt holds some
+}                                                //  global lock (it does
+                                                 //  NOT): fmt formats the
+                                                 //  WHOLE line into a
+                                                 //  buffer, then lands it
+                                                 //  as ONE w.Write = one
+                                                 //  write(2) = one kernel
+                                                 //  trip, so two lines
+                                                 //  cannot interleave.
+                                                 //  C++'s cout is thread-
+                                                 //  SAFE (no data race) but
+                                                 //  NOT atomic — two threads'
                                                  //  << chains interleave:
                                                  //  "worker worker 32
                                                  //   finished job 4 finished job 5"
@@ -40,10 +48,16 @@ class Channel {
     explicit Channel(size_t capacity) : cap_(capacity) {}
     void send(T v) {                             // blocking send (Go's
         std::unique_lock<std::mutex> lk(m_);     //  jobs <- j parks the
-        cvFull_.wait(lk, [&] { return q_.size() < cap_; });   //  SENDER when
-        q_.push_back(std::move(v));              //   full — both condvars
-        cv_.notify_one();                        //   in the stdlib version,
-    }                                            //   unlike most ports)
+        // closed_ in the predicate AND checked after: v1 waited on SIZE
+        // only, so close() while a sender was parked on a FULL queue =
+        // sender never woke (v1's close only pinged the consumer cv), and
+        // send-after-close was silently accepted. Both fixed; the wake
+        // duty lives in close() now.
+        cvFull_.wait(lk, [&] { return closed_ || q_.size() < cap_; });
+        if (closed_) return;                     //  SENDER when full — both
+        q_.push_back(std::move(v));              //   condvars in the stdlib
+        cv_.notify_one();                        //   version, unlike most
+    }                                            //   ports
     std::optional<T> receive() {                 // for j := range jobs —
         std::unique_lock<std::mutex> lk(m_);     //  BLOCKS until a value…
         cv_.wait(lk, [&] { return !q_.empty() || closed_; });
@@ -56,7 +70,11 @@ class Channel {
         std::lock_guard<std::mutex> lk(m_);      //  "no more jobs, drain
         closed_ = true;                          //   then exit" signal;
         cv_.notify_all();                        //  received by every
-    }                                            //  worker's receive()
+        cvFull_.notify_all();                    //  worker's receive() AND
+    }                                            //  by senders parked on a
+                                                 //  FULL queue — v1 forgot
+                                                 //  the second wake and
+                                                 //  hung join() forever
   private:
     size_t cap_;
     bool closed_ = false;

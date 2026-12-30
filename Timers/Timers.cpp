@@ -25,30 +25,54 @@ class Timer {                                   // time.NewTimer(d) port
             // Go's runtime parks the GOROUTINE; cv parks the THREAD —
             // same parking, 1000× the stack cost (the Timers-vs-goroutines
             // tax from Goroutines, still due).
-            fired_ = cv_.wait_until(lk, deadline_) ==
-                     std::cv_status::timeout;    // timeout = fired naturally
+            // THE PREDICATE IS NOT OPTIONAL: wait_until WITHOUT one can
+            // return no_timeout from a SPURIOUS wakeup, which read as
+            // "fired" and ended the wait early — the classic cv bug.
+            // With a predicate the wait only ends when cancel_ is set
+            // or the deadline truly passes; the return value IS the
+            // predicate: true = stopped early, false = reached deadline.
+            fired_ = !cv_.wait_until(lk, deadline_, [this] { return cancel_; });
         });
     }
-    void wait() {                                // <-timer.C
-        if (thread_.joinable()) thread_.join();  //  (join = receive: both
-    }                                            //   "block until the event")
+    bool wait() {                                // <-timer.C
+        joinOnce();                              //  (join = receive: both
+        std::lock_guard<std::mutex> lk(m_);      //   "block until the event")
+        return fired_;                           // DIVERGENCE from Go: a
+    }                                            //  receive on a STOPPED
+                                                 //  timer's t.C blocks
+                                                 //  FOREVER in Go; join
+                                                 //  can't, so wait()
+                                                 //  ANSWERS instead
     bool stop() {                                // stop2 := timer2.Stop()
         std::unique_lock<std::mutex> lk(m_);
-        if (fired_) return false;                // LOST the race: it already
-        cancel_ = true;                          //  fired before Stop ran
+        if (fired_ || stopped_) return false;    // LOST the race (or a
+        stopped_ = true;                         //  second Stop: Go too
+        cancel_ = true;                          //  returns false)
         cv_.notify_all();
         lk.unlock();
-        if (thread_.joinable()) thread_.join();
-        return true;                             // WON: cancelled in time
-    }
-    ~Timer() { stop(); if (thread_.joinable()) thread_.join(); }
-  private:
-    std::mutex m_;
+        joinOnce();                              // join UNDER CALL_ONCE:
+        return true;                             //  wait() and stop() may
+    }                                            //  join the same thread_;
+  private:                                       //  two joins racing on
+    std::mutex m_;                               //  one std::thread is UB
     std::condition_variable cv_;
     std::thread thread_;
+    std::once_flag joinFlag_;
     steady_clock::time_point deadline_;
     bool fired_ = false;
-    bool cancel_ = false;
+    bool cancel_ = false;                        // READ by the predicate
+    bool stopped_ = false;                       //  (was WRITE-only dead
+    void joinOnce() {                            //   weight before)
+        std::call_once(joinFlag_, [this] { if (thread_.joinable()) thread_.join(); });
+    }
+  public:
+    ~Timer() {
+        std::unique_lock<std::mutex> lk(m_);     // unpark whatever is
+        stopped_ = true; cancel_ = true;         //  still waiting, then
+        cv_.notify_all();                        //  join exactly once
+        lk.unlock();
+        joinOnce();
+    }
 };
 
 int main() {

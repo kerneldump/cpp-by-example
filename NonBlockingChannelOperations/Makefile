@@ -31,8 +31,12 @@ $(TARGET): $(SRC)
 run: $(TARGET)
 	./$(TARGET) $(ARGS)
 
-# Alias for run, so `make test` works too.
-test: run
+# make test = the printed demo PLUS the threaded rendezvous self-check
+# (blocking send/receive — what single-threaded main() never exercised;
+# the deadlock the old Channel had was invisible to the demo output).
+test: $(TARGET)
+	./$(TARGET)
+	./$(TARGET) --rendezvous-check
 
 clean:
 	rm -f $(TARGET)
