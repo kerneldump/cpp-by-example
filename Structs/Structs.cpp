@@ -8,7 +8,6 @@
 // semantics members). The output formats mirror Go's {Bob 20} via
 // operator<< — the idiom fmt.Printf("%v") gets for free.
 #include <iostream>
-#include <memory>
 #include <string>
 
 // Go:   type person struct { name string; age int }

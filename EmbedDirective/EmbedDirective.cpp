@@ -2,9 +2,10 @@
 // bytes into the binary at BUILD time and reading them as a string at
 // runtime, zero filesystem access.
 
-// VERDICT FIRST: there is NO standard equivalent. `//go:embed` is a Go
-// compiler feature; the C++ stdlib (through C++23) has nothing like
-// it — proposals exist (std::embed / P2552) but none has been adopted.
+// VERDICT FIRST: `//go:embed` is a Go COMPILER feature; until recently
+// the C++ stdlib had nothing like it. `#embed` (paper P1967) was
+// adopted into C23 and is on track for C++26 — until your compiler
+// ships it, this example shows the two real-world workarounds.
 // This example says so and shows the two real-world workarounds.
 
 #include <cstdio>
@@ -38,10 +39,11 @@ std::optional<std::string> readFile(const std::string& path) {
 //                         payload_txt_len};
 // The Makefile grows a rule like:
 //     payload.h: payload.txt ; xxd -i $< > $@
-// CMake does it more cleanly (target_sources with .S/.S declarations,
-// or embed_file() in newer toolchains) — hence the "use CMake" jokes.
-// MSVC's #embed competitor RCDATA resources and g++'s -include-binary
-// linker tricks are the OS-native versions of the same idea.
+// CMake does it more cleanly (enable_language(ASM) plus a .S file with
+// the assembler's .incbin directive) — hence the "use CMake" jokes.
+// The OS-native versions of the same idea: MSVC RCDATA resources, and
+// GNU ld's binary input format (ld -b binary / objcopy
+// --input-target=binary) — the linker reads the file as raw data.
 
 int main() {
     // For a learning example, running from the topic directory is fine,

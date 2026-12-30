@@ -17,7 +17,6 @@
 #include <optional>
 #include <string>
 #include <thread>
-#include <vector>
 
 using namespace std::chrono;
 
@@ -100,11 +99,12 @@ int main() {
     std::cout << "Ticker stopped" << std::endl;
 
     // Three production notes this tiny page hides:
-    //   1. Go's ticker.Drain() exists because a stopped ticker's last
-    //      tick can sit in C forever — our deque drops it on exit (the
-    //      1600ms window means at most one late tick anyway);
-    //   2. Go's time.Tick panics if you forget to drain — C++ leaks the
-    //      deque silently instead (silent > loud, the usual reversal);
+    //   1. Go's ticker.Stop() does NOT close ticker.C (and there is no
+    //      ticker.Drain() method) — an already-sent tick can remain in
+    //      its 1-slot buffer; our deque simply destroys with the scope;
+    //   2. Pre-Go 1.23, time.Tick leaked its underlying ticker if
+    //      forgotten (Go 1.23+ taught the GC to collect unreferenced
+    //      tickers; time.Tick only panics when d <= 0);
     //   3. 3 ticks in 1600ms (at ~500, ~1000, ~1500) — if your port
     //      shows 2 or 4, the drift bug above is why you're reading it.
 }

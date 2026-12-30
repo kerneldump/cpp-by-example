@@ -5,8 +5,11 @@
 // released by DESTRUCTORS when the scope ends — same guarantee,
 // different spelling. For arbitrary deferred code, the community idiom
 // is a "scope guard": an object whose destructor runs the lambda you
-// gave it. That's `defer` rebuilt in 6 lines, and it's what C++23
-// finally-standardized std::finally-style helpers look like.
+// gave it. That's `defer` rebuilt in 6 lines. ISO C++ still has no
+// std::finally — the Library Fundamentals TS sketched std::scope_exit
+// but it never became the standard; the shipped versions are library
+// ones: gsl::finally, Folly's SCOPE_EXIT, Boost.ScopeExit.
+#include <cstdio>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -42,6 +45,7 @@ std::ofstream createFile(const std::string& path) {
 
 int main() {
     std::string path = tmpPath("defer.txt");
+    ScopeGuard unlinkGuard{[&path] { std::remove(path.c_str()); }};  // runs last, after close
 
     std::ofstream f = createFile(path);
 

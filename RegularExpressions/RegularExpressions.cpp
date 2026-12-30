@@ -142,7 +142,6 @@ int main() {
         std::string in = "a peach";
         std::string out;
         auto it = std::sregex_iterator(in.begin(), in.end(), r);
-        auto last = it;                                   // end sentinel ctor
         std::string::const_iterator pos = in.cbegin();
         for (; it != std::sregex_iterator(); ++it) {
             out.append(pos, it->position() + in.cbegin()); // text BEFORE match

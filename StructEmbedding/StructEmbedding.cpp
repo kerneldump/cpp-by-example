@@ -51,9 +51,9 @@ struct NamedContainer : Base, Describer {
     NamedContainer(int num, std::string s) : str(std::move(s)) {
         this->num = num;                           // (aggregate init is gone:
     }                                              //  a class with VIRTUAL
-    std::string describe() const override {        //  bases isn't an aggregate
-        return Base::describe();                   //  — brace-init your own
-    }                                              //  tie-break constructor)
+    std::string describe() const override {        //  functions isn't an
+        return Base::describe();                   //  aggregate — write your
+    }                                              //  own tie-break ctor)
 };    //  Go's depth rule applies
 
 int main() {

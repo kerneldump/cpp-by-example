@@ -7,6 +7,7 @@
 
 #include <array>
 #include <iostream>
+#include <string>
 #include <vector>
 
 // Small helper to print any container Go-style: "[1 2 3]"

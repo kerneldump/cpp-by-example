@@ -8,7 +8,6 @@
 // Same capability; different ergonomics — Go checks at instantiation
 // like C++ did pre-concepts, and Go's CONSTRAINTS (int|float64) are
 // exactly C++20 concepts (C++17's answer is static_assert, below).
-#include <functional>
 #include <iostream>
 #include <string>
 #include <type_traits>   // std::is_arithmetic_v — the constraint primitive
@@ -72,7 +71,9 @@ int main() {
     //   no Go equivalent; that's how stdlib handles bool/pointer oddly.
     //
     // And the pre-generics C++ trick you'll still see: templates that
-    // DUCK-TYPE — plus() above also works on any type with operator+,
-    // which is how Go's interfaces-as-implicit-typing works for METHODS
-    // but not operators.
+    // DUCK-TYPE — a plus() WITHOUT the static_assert works on ANY type
+    // with operator+ (std::string included), which is how Go's
+    // interfaces-as-implicit-typing works for METHODS but not for
+    // operators. Ours KEEPS the static_assert, so plus<std::string> is
+    // rejected with OUR message — the deliberate opposite trade.
 }

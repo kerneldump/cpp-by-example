@@ -7,10 +7,10 @@
 #include <mutex>
 #include <optional>
 #include <queue>
-#include <thread>
+#include <string>
 
-// Standalone Channel<T>, same as cpp/Channels (each topic is
-// self-contained by design — see cpp/README.md).
+// Standalone Channel<T>, same as Channels (each topic is
+// self-contained by design — see README.md).
 template <typename T>
 class Channel {
 public:

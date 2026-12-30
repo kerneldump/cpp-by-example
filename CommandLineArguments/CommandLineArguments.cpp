@@ -33,7 +33,7 @@ int main(int argc, char* argv[]) {
         std::cout << "Not doing bar" << std::endl;
     }
 
-    // Try it (Makefile's `run` target forwards ARGS — see cpp/README.md):
+    // Try it (Makefile's `run` target forwards ARGS — see README.md):
     //   make run ARGS="x y foo"
     //   make run                      (prints "Not doing bar")
 }

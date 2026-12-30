@@ -2,31 +2,33 @@
 // the gobyexample "Exec'ing Processes" page (exec.LookPath + syscall.Exec).
 
 // stdlib: NOTHING. No exec, no spawn, no subprocess (std::process was
-// proposed and never adopted). The real-world answer is POSIX:
-// execvp (Go's LookPath+Exec fused: it searches PATH itself).
-#include <cerrno>
+// proposed and never adopted). The real-world answer is the POSIX exec
+// family — pick your letters: e=argv array, l=argument LIST, v=vector,
+// p=search PATH. execlp (list + PATH) is Go's LookPath+Exec fused:
+// it searches PATH itself.
 #include <cstdio>    // perror — the errno-pairing printer (Go: err.Error())
-#include <unistd.h>  // execvp — POSIX, not stdlib
+#include <unistd.h>  // execlp — POSIX, not stdlib
 
 int main() {
     // Go:   binary, err := exec.LookPath("ls")
     //       if err != nil { fmt.Println(err) }
     //       syscall.Exec(binary[0], []string{"ls", "-l"}, os.Environ())
     //
-    // execvp REPLACES the current process image: same PID, this code
+    // execlp REPLACES the current process image: same PID, this code
     // stops existing on success — nothing after the call runs. The
     // `ls -l` below becomes "this program". (Go's syscall.Exec is the
     // same execve(2) under the hood.)
     //
-    // NULL-terminated argv, C-style: "ls", "-l", end-of-list.
-    // PATH search: "ls" found via PATH — LookPath folded into execvp.
+    // NULL-terminated argv, C-style: "ls", "-l", end-of-list. THE l IN
+    // execlp: a LIST of char* args (the v forms take char**); PATH
+    // search: "ls" found via PATH — LookPath folded into the p.
     ::execlp("ls", "ls", "-l", static_cast<char*>(nullptr));
 
-    // execvp only returns on FAILURE — the sole "err != nil" path here:
+    // execlp only returns on FAILURE — the sole "err != nil" path here:
     // Go:   if err != nil { fmt.Println(err) }  — but Go's os.Exit(1)
     // equivalent is explicit; exec failing must exit nonzero (127 =
     // the shell convention for "command not found").
-    std::perror("execvp failed");   // prints "execvp failed: <errno text>"
+    std::perror("execlp failed");   // prints "execlp failed: <errno text>"
     return 127;
 }
 

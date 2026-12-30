@@ -11,13 +11,14 @@
 //
 //   Go layout          strftime        meaning
 //   2006               %Y              year
-//   01 / 1             %m / %-I*       month / hour (12h, padded/plain)
+//   01 / 1             %m / (none)     month (zero-padded / unpadded)
 //   02 / _2            %d / %e         day (zero/space padded)
+//   03 / 3             %I / %-I*       hour 12h (zero-padded / unpadded)
 //   15                 %H              hour 24h
 //   04 / 05            %M / %S         minute/second
 //   Jan / January      %b / %B         month short/long
 //   Mon / Monday       %a / %A         weekday short/long
-//   05.999999          %S.%f           fractional (%f = 6 digits ONLY)
+//   05.999999          (manual)        fractional (strftime stops at %S)
 //   Z07:00 / -0700     %z (no colon!)  zone offset
 //   MST / -070000      %Z              zone abbreviation
 //   (* %-I is a glibc/BSD extension; portable trim shown below)
@@ -110,9 +111,10 @@ int main() {
     char frac[16];
     std::snprintf(frac, sizeof frac, ".%06lld", static_cast<long long>(us));
     p(format("%Y-%m-%dT%H:%M:%S", t) + frac + "+00:00");
-    // (.999999 = "print microseconds, trim trailing zeros" in Go's
-    //  layout language — strftime has no TRIM-the-zeros mode at all;
-    //  %f always emits exactly 6. The philosophy gap in one digit:
+    // (.999999 = "print microseconds, trim trailing zeros" vs .000000 =
+    //  "keep trailing zeros" in Go's layout language; C/POSIX strftime
+    //  has NO sub-second specifier at all (%f is Python's), so snprintf
+    //  %06lld emits all 6 digits. The philosophy gap in one digit:
     //  Go's layout is a TEMPLATE of the desired output; strftime's is
     //  a per-field spec — templates compose, specs enumerate.)
 

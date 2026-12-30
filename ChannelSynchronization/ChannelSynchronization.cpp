@@ -3,13 +3,14 @@
 // "done" channel — the gobyexample "Channel Synchronization" page.
 
 #include <condition_variable>
+#include <functional>
 #include <iostream>
 #include <mutex>
 #include <optional>
 #include <queue>
 #include <thread>
 
-// Standalone Channel<T> (see cpp/README.md convention).
+// Standalone Channel<T> (see README.md convention).
 template <typename T>
 class Channel {
 public:
@@ -68,9 +69,13 @@ int main() {
                                             // this; classic C++ footgun)
 
     // Go:   <-done  — main blocks here until worker sends.
-    // Without this, main could exit while the thread still runs —
-    // and C++ actually ABORTS the process if a joinable thread is
-    // destroyed un-joined. No friendly Go "fatal error: no goroutines" here.
+    // Without this, main exits while the worker still runs — and Go
+    // does the SAME, quietly: no "fatal error: all goroutines are
+    // asleep - deadlock!" (that message is for goroutines parked on
+    // EACH OTHER; a main that simply returns kills everyone and prints
+    // nothing extra). C++ is louder: destroying a JOINABLE thread
+    // aborts the process (std::terminate) — the runtime refuses to let
+    // you leak a thread the way Go lets you leak a goroutine.
     done.receive();
 
     t.join();  // must join before t goes out of scope (see note above)

@@ -120,14 +120,13 @@ int main() {
             while (clock_type::now() < due && !stop2)   // chunked: stop2 in
                 std::this_thread::sleep_for(ms(10));     //  ~10ms, not +200ms
             if (stop2) break;
-            // Go's refill goroutine BLOCKS sending into a full limiter
-            // (parking the goroutine = the credit-saturated behavior).
-            // try_send + drop is the equivalent outcome without a park:
-            // a token arriving into a full credit bucket is discarded
-            // either way (Go parks, we drop; the CONSUMER-visible rate
-            // is identical — and, unlike the old blocking send in tick1,
-            // tick2 can never be stuck in join()). Note the difference
-            // you'd document in a real design review:
+            // Go's refill goroutine BLOCKS sending into a full 3-slot
+            // channel, whereas try_send drops ticks once full. On this
+            // pre-filled 5-request burst both behave identically; after
+            // an idle spell Go's parked sender actually hands off a 4th
+            // immediate token (3 buffered + 1 waiting send) while
+            // try_send strictly caps burst credit at 3 — and can never
+            // hang tick2.join() on shutdown:
             bursty.try_send(clock_type::now());
         }
     });

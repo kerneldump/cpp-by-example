@@ -26,9 +26,10 @@ int main() {
     workers.reserve(kNumGoroutines);
 
     for (int i = 0; i < kNumGoroutines; ++i) {
-        // The lambda body is the goroutine's function. `[]` captures
-        // nothing — we pass ops by pointer instead (Go closures capture
-        // free; C++ lambdas must be told what to capture).
+        // The lambda body is the goroutine's function. `[&ops]` captures
+        // ops BY REFERENCE so the body can call it — Go closures capture
+        // free variables silently; C++ lambdas must be TOLD what to take
+        // (`[]` would capture nothing and `ops` wouldn't name anything here).
         workers.emplace_back([&ops] {
             ops.fetch_add(1);  // atomic AddInt64(&ops, 1)
         });

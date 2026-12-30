@@ -7,7 +7,6 @@
 #include <mutex>
 #include <optional>
 #include <queue>
-#include <thread>
 
 // Standalone Channel<T>; the optional from receive() is what makes
 // Go's `v, ok := <-ch` and range-over-channel expressible.

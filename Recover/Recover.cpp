@@ -20,7 +20,6 @@
 // recover means whenever the deferred call sits at the top of a
 // function (the common case):
 #include <exception>
-#include <functional>
 #include <iostream>
 #include <stdexcept>
 #include <string>

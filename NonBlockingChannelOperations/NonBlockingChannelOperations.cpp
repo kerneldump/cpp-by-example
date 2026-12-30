@@ -9,8 +9,9 @@
 // This topic also finally implements TRUE RENDEZVOUS for cap 0 (the
 // other channel topics approximated; here the approximation would
 // print the wrong answer, which is the lesson).
-#include <condition_variable>
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <deque>
 #include <iostream>
 #include <memory>
@@ -209,22 +210,24 @@ int main(int argc, char** argv) {
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
         auto got = ch.receive();                    // arrives → wakes sender
         snd.join();                                 // sender returns AFTER take
-        std::cout << (got && *got == 7 ? "rendezvous: send-first OK"
-                                       : "rendezvous: FAIL send-first")
+        bool ok1 = got && *got == 7;
+        std::cout << (ok1 ? "rendezvous: send-first OK"
+                          : "rendezvous: FAIL send-first")
                   << std::endl;
         // 2. one parked receiver, TWO blocking senders: each sender
         //    must claim a DISTINCT receiver — the second one waits for
         //    a second receive() instead of sneak-queueing an item.
         Channel<int> two(0);
-        int sum = 0;
-        std::thread r1([&] { sum += *two.receive(); });   // parks first
+        std::atomic<int> sum{0};
+        std::thread r1([&] { sum.fetch_add(*two.receive()); });   // parks first
         std::thread s1([&] { two.send(10); });
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
         std::thread s2([&] { two.send(20); });            // must still wait:
-        std::thread r2([&] { sum += *two.receive(); });   //  needs r1's exit
+        std::thread r2([&] { sum.fetch_add(*two.receive()); });   //  needs r1's exit
         r1.join(); r2.join(); s1.join(); s2.join();
-        std::cout << (sum == 30 ? "rendezvous: exclusive pairing OK"
-                                : "rendezvous: FAIL pairing") << std::endl;
+        bool ok2 = sum.load() == 30;
+        std::cout << (ok2 ? "rendezvous: exclusive pairing OK"
+                          : "rendezvous: FAIL pairing") << std::endl;
         // 3. close() wakes a parked sender (Go: close panics the sender;
         //    we drop and return — the point is NOTHING sleeps forever).
         Channel<int> shut(0);
@@ -233,5 +236,6 @@ int main(int argc, char** argv) {
         shut.close();                                 // must wake it
         blocked.join();
         std::cout << "rendezvous: close unblocks sender OK" << std::endl;
+        return (ok1 && ok2) ? 0 : 1;
     }
 }

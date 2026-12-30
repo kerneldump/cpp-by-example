@@ -13,14 +13,13 @@
 #include <pugixml.hpp>
 
 #include <iostream>
-#include <istream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 struct Plant {                                   // Go:
-    int id;                                      //   Id     int    `xml:"id,attr"`
+    int id = 0;                                  //   Id     int    `xml:"id,attr"`
     std::string name;                            //   Name   string `xml:"name"`
     std::vector<std::string> origin;             //   Origin []string `xml:"origin"`
     // (no XMLName field: pugixml names the root at append_child time;
@@ -69,11 +68,11 @@ std::string marshalPlant(const Plant& p) {
 Plant unmarshalPlant(const std::string& xml) {
     pugi::xml_document doc;
     if (!doc.load_string(xml.c_str()))           // Unmarshal's err =
-        throw std::runtime_error("xml parse");   //  bool here (pugixml
-    Plant p;                                     //  returns a status struct
-    auto root = doc.child("plant");              //  — load_or_default for
-    p.id = root.attribute("id").as_int();        //  lenient, exceptions for
-    p.name = root.child("name").text().as_string();  //  strict like Go's
+        throw std::runtime_error("xml parse");   //  xml_parse_result here
+    Plant p;                                     //  (converts to bool and
+    auto root = doc.child("plant");              //  carries .description()
+    p.id = root.attribute("id").as_int();        //  + .offset; throw mirrors
+    p.name = root.child("name").text().as_string();  //  checking err != nil)
     for (auto o = root.child("origin"); o;       //  Unmarshal)
          o = o.next_sibling("origin"))
         p.origin.push_back(o.text().as_string());

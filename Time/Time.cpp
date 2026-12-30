@@ -56,9 +56,9 @@ int main() {
     thenTm.tm_mon  = 11 - 1;                       // 0-11 (!)
     thenTm.tm_mday = 17; thenTm.tm_hour = 20;
     thenTm.tm_min  = 34; thenTm.tm_sec  = 58;
-    std::time_t thenSecs = timegm(&thenTm);        // UTC mktime (localtime
-    auto then = system_clock::time_point(seconds(thenSecs))  //  twin is mktime)
-                + nanoseconds(651387237);          //  the ns argument
+    std::time_t thenSecs = timegm(&thenTm);        // UTC mktime (BSD/glibc/
+    auto then = system_clock::time_point(seconds(thenSecs))  // POSIX.1-2024;
+                + nanoseconds(651387237);          //  C++20 sys_days avoids it)
     p(fmtTime(then));
 
     // ---- the accessors Go HAS and C++17 lacks (all 8 of them) ----
@@ -84,6 +84,7 @@ int main() {
     //  you-decode, which is where half of production timezone bugs live.)
 
     // ---- comparisons (Go's before/after/equal — one real trap) ----
+    std::cout << std::boolalpha;
     p(then < now);                                 // then.Before(now)
     p(then > now);                                 // then.After(now)
     p(then == now);                                // then.Equal(now) —

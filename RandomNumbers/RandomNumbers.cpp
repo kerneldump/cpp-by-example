@@ -38,13 +38,15 @@ int main() {
 
     // THE POINT OF THE PAGE: same seed → same sequence.
     // Go v2: r2 := rand.New(rand.NewPCG(42, 1024)); r3 same seed → same pair.
-    std::mt19937 gen2(42), gen3(42);         // identical seeds (NewPCG(42,·)
-    std::cout << d100(gen2) << "," << d100(gen2) << std::endl;   // "82,86"
-    std::cout << d100(gen3) << "," << d100(gen3) << std::endl;   // "82,86" ✓ same!
-    // (Go's NewPCG takes TWO words; mt19937 takes one seed — different
-    //  generators, same lesson: deterministic given the seed. The
-    //  ported numbers differ from Go's output — the SEQUENCE is
-    //  mt19937's, not PCG's — but the "identical pairs" property holds.)
+    std::mt19937 gen2(42), gen3(42);         // identical seeds (NewPCG(42,·))
+    std::cout << d100(gen2) << "," << d100(gen2) << std::endl;   // e.g. "51,92" (libc++)
+    std::cout << d100(gen3) << "," << d100(gen3) << std::endl;   // same pair ✓
+    // (Subtle C++ portability trap: ISO C++ standardizes mt19937's bit
+    //  stream — gen2() yields identical uint32s everywhere — bit-for-bit,
+    //  NOT uniform_int_distribution's mapping algorithm: libc++ prints
+    //  "51,92" while libstdc++ prints "37,79". Within one toolchain the
+    //  seeded pairs always match; cross-platform determinism requires
+    //  fixing the distribution math too, which Go's math/rand/v2 does.)
 
     // Thread safety, because Go's global rand IS safe (mutex internally)
     // and C++'s "global mt19937" is NOT — concurrent d100(gen) on a

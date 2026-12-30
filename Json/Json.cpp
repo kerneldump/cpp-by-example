@@ -18,19 +18,25 @@ using nlohmann::json;
 
 // Go's Marshal of a plain struct uses EXPORTED FIELD NAMES (reflection).
 // Go:   type response1 struct { Page int; Fruits []string }
+//       → {"Page":1,"Fruits":[…]}
+// The C++ mirror of the exported-name rule: the MEMBER NAMES the macro
+// below are given become the JSON keys, verbatim.
 struct response1 {
-    int page;
-    std::vector<std::string> fruits;
+    int Page;
+    std::vector<std::string> Fruits;
 };
 // nlohmann's analogue of Go's reflection: a MACRO (no reflection in
 // C++ — this is "Go's encoding/json at compile time"). The macro
 // generates to_json/from_json found by ADL, i.e. the same mechanism
 // nlohmann uses for all types.
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(response1, page, fruits)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(response1, Page, Fruits)
 
 // Go's TAGGED struct: `json:"page"` renames the key. Tags had no C++
 // counterpart until C++26 reflection (finally arriving); in nlohmann
-// the equivalent is choosing your member names, or a custom to_json:
+// the equivalent is a hand-written to_json — OUR stand-in for a struct
+// tag. So response1 prints {"Page":…} (member names as keys) and
+// response2 prints {"page":…} (tag-renamed): the Go page's contrast,
+// actually visible:
 struct response2 {
     int Page;
     std::vector<std::string> Fruits;

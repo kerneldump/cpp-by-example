@@ -17,7 +17,10 @@
 #include <iostream>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include <thread>
+#include <utility>
 
 template <typename T>
 class Channel {
@@ -88,8 +91,8 @@ int main() {
     }                                               //   `which` to branch)
 
     t1.join(); t2.join();
-    // Output: received one (~1s), received two (~2s more) — the select
-    // loop serializes them exactly as Go's does.
+    // Output: received one (~1s), received two (~1s later, ~2s total) —
+    // both sleeps run concurrently, matching Go by Example's timing note.
 
     // select's full feature list vs what stdlib gives:
     //   - block on multiple channels  → POLLING (here) or shared cv (2)

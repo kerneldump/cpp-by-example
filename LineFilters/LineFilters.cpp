@@ -4,6 +4,7 @@
 // The stdlib has this one (unlike most Go stdlib wins): <iostream>
 // streams ARE os.Stdin/Stdout. What's missing is the CONVENIENCE layer:
 // bufio.Scanner is two stdlib pieces fused (getline + the loop).
+#include <cctype>
 #include <iostream>
 #include <string>
 

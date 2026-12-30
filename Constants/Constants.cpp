@@ -17,7 +17,7 @@ int main() {
     // Go:   const n = 5000000000            // untyped integer constant
     //       const d = 3e20 / n              // untyped FLOAT constant
     //       fmt.Println(d)                  // 6e+10
-    //       fmt.Println(int64(d))           // 6000000000
+    //       fmt.Println(int64(d))           // 60000000000
     //       fmt.Println(float64(n))         // 5e+09
     //
     // Go's "untyped constants" are its secret weapon: 5e9 has no type

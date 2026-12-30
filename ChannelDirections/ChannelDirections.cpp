@@ -10,6 +10,7 @@
 #include <mutex>
 #include <optional>
 #include <queue>
+#include <string>
 #include <thread>
 
 // Standalone Channel<T> (repo convention: no shared headers).

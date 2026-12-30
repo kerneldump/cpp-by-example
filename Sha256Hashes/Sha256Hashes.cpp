@@ -20,7 +20,9 @@
 #include <sstream>
 #include <string>
 
-#include "sha256.h"        // vendored: deps/crypto-algorithms/ (make deps)
+extern "C" {
+#include "sha256.h"        // vendored C header: deps/crypto-algorithms/ (make deps)
+}
 
 // Go:   bs := h.Sum(nil); fmt.Printf("%x\n", bs) — the %x hex-dump idiom.
 // C++ has no %x for byte slices; the stringstream+hex+setw formatter

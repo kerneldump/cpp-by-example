@@ -9,6 +9,7 @@
 #include <filesystem>      // the C++17 answer to Go's os + path/filepath
 #include <fstream>
 #include <iostream>
+#include <string>
 #include <unistd.h>        // mkdtemp is DECLARED here (POSIX). It compiles
                            // on Linux only because libstdc++ pulls
                            // <unistd.h> in transitively; macOS libc++
@@ -40,8 +41,8 @@ int main() {
     // (std::filesystem can CREATE, but "write bytes" is <fstream> —
     // Go's one-liner os.WriteFile is still three lines in stdlib C++.)
 
-    // Go:   data, _ := os.ReadFile(path)  — os.ReadFile itself only
-    // arrives in C++23 (std::filesystem::read_file); until then:
+    // Go:   data, _ := os.ReadFile(path)  — no std::filesystem::read_file
+    // exists (C++23 did not add one); the slurp below is the answer:
     std::ifstream r{fs::path(base) / "test.txt"};
     std::string contents((std::istreambuf_iterator<char>(r)),
                           std::istreambuf_iterator<char>());   // the infamous
@@ -56,7 +57,8 @@ int main() {
     // statement, pick one and finish the job.
     if (ec) { std::cerr << "stat: " << ec.message() << "\n"; return 1; }
     bool isDir = fs::is_directory(fs::path(base) / "test.txt", ec);
-    std::cout << "size: " << size << " bytes, is dir: " << isDir << std::endl;
+    std::cout << std::boolalpha
+              << "size: " << size << " bytes, is dir: " << isDir << std::endl;
     // NOTE the error_code argument: without it, fs throws on missing
     // files; with it, you get Go's (value, err) tuple style.
 

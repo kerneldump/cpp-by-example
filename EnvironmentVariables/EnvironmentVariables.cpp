@@ -1,17 +1,22 @@
 // This example reads and writes ENVIRONMENT VARIABLES — the gobyexample
 // "Environment Variables" page (os.Setenv/Getenv/LookupEnv/Environ).
 
-// The C++ stdlib has NO environment access — not through C++23. What
-// everyone uses is the POSIX pair from <cstdlib>: getenv/setenv, plus
-// the `environ` global for the full table. Available on macOS and
-// Linux alike (that's what Go's os package wraps under the hood).
-#include <cstdlib>   // getenv / setenv — POSIX, NOT standard C++
+// Precision on the "stdlib vs POSIX" line, because it matters for
+// portability claims: std::getenv IS ISO standard — <cstdlib> has had
+// it since C89/C++98. What's POSIX-only is the WRITE side (setenv,
+// unsetenv) and the full-table global `environ`. So reads are
+// guaranteed anywhere C++ compiles; writes are Unix-side (Windows has
+// _putenv — a detail Go's os.Setenv hides, and we're showing you the
+// layer it hides).
+#include <cstdlib>   // std::getenv: standard. setenv: POSIX.
 #include <iostream>
 #include <string>
+#include <utility>
 
 // `environ` is the POSIX array of "KEY=VALUE" strings, NULL-terminated.
-// Declared by the system headers; extern "C" because it's a C global.
-extern char** environ;
+// The system headers declare it like this — extern "C" because it IS a
+// C global; match the declaration you're shadowing.
+extern "C" char** environ;
 
 // Go:   value, ok := os.LookupEnv("KEY1")
 // Go returns (string, bool) — getenv returns char* or NULL, which is

@@ -3,6 +3,7 @@
 // This example ports each Go form and adds the two C++-only forms.
 
 #include <iostream>
+#include <string>
 #include <vector>
 
 int main() {
@@ -41,12 +42,16 @@ int main() {
     std::vector<std::string> fruits{"apple", "banana", "cherry"};
     for (const auto& fruit : fruits)     // const auto& = "copy nothing,
         std::cout << fruit << std::endl; //   mutate nothing" — the safe default
-    // Ranged-for over a vector is EXACTLY Go's for range slice: same
-    // "iterating a copy of the header, not the data" safety... and the
-    // same footgun: modifying the vector mid-loop invalidates it, just
-    // like Go's undefined behavior on append-during-range.
+    // Ranged-for over a vector is EXACTLY Go's for range slice — with
+    // one BIG divergence: Go's `for range` evaluates the slice header
+    // ONCE, and appending inside the loop is completely DEFINED (you
+    // simply never visit the appended items — it is not UB, a common
+    // Go folklore myth). C++ is the harsh one: growth invalidates
+    // iterators, so push_back during range-for is UB — crash, silent
+    // garbage, or luck. Safe shapes: index with size() re-read each
+    // lap, or build a second vector and swap it in.
 
-    // Go's LABELED continue (continue Outer:) exists in C++ only via
+    // Go's LABELED continue (continue Outer) exists in C++ only via
     // goto — which exists but is idiomatic only in parsers and error
     // cleanup (the famous Linux-kernel style). Real C++ refactors the
     // inner loop into a function instead; Go's labels are the outlier.

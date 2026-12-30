@@ -1,7 +1,6 @@
 // This example shows CUSTOM ERRORS — the gobyexample "Custom Errors"
 // page (a customError type implementing Go's error interface).
 
-#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>

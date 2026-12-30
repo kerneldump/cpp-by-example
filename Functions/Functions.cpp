@@ -4,6 +4,7 @@
 #include <functional>   // std::function — the "func(...)...)" type
 #include <iostream>
 #include <memory>       // std::make_shared — keeping closure vars alive
+#include <utility>      // std::pair
 #include <vector>
 
 // Go:   func plus(a int, b int) int { return a + b }
@@ -48,6 +49,11 @@ int main() {
     // Lambdas convert to std::function implicitly — passing the raw
     // lambda (no explicit std::function variable) is the usual style.
     std::cout << compute(5, [](int x) { return x * x; }) << std::endl;
+
+    // Go:   fmt.Println(fib(10))   // 55
+    //       fmt.Println(fib(15))   // 610
+    std::cout << fib(10) << std::endl;             // 55 — the page's
+    std::cout << fib(15) << std::endl;             // 610  own test values
 
     // Go:   func nextInt() func() int { i := 0; return func() int { i++; return i } }
     // THE trap: Go captures i by reference AND ESCAPES IT TO THE HEAP

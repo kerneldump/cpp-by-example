@@ -22,15 +22,20 @@ std::function<int()> intCounter() {
                                   // See nextIdMaker below for Go-exact sharing.
 }
 
-// Go-exact version: capture BY REFERENCE so the closure shares (and
-// mutates) the original variable, just like Go:
+// Go-exact SHARING: Go's closure captures the VARIABLE i — and the GC
+// ESCAPES it to the heap automatically (escape analysis), so it
+// outlives the enclosing function:
 //   func() int { i := 0; return func() int { i++; return i } }
+// C++ cannot return a reference to a local — that IS the dangling
+// trap — so the portable shape of "the closure OWNS its variable" is
+// a heap int behind a shared_ptr:
 std::function<int()> nextIdMaker() {
     auto i = std::make_shared<int>(0);  // shared so it outlives this scope!
     return [i] {                        // captures the shared_ptr by value;
         return ++(*i);                  // the int lives on the heap —
-    };                                  // DANGER: capturing a plain local by
-}                                       // reference into a returned closure
+    };                                  // every call mutates the ONE int.
+}                                       // DANGER: capturing a plain local by
+                                        // reference into a returned closure
                                         // is undefined behavior in C++
                                         // (dangling). Go's GC makes this
                                         // safe; C++ makes YOU manage it.

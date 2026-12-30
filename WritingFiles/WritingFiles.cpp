@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -72,17 +73,14 @@ int main() {
     // only hands data to the OS (page cache) — NOT on disk. Same word,
     // two depths, and the confusion is a durability bug in the making:
     f.flush();                                             // ofstream::flush
-    {                                                    //   + REAL fsync
-        int dfd = ::open((tmp / "dat2").c_str(), O_RDONLY);   // (POSIX; the
-        check(dfd >= 0, "dat2 re-open");                 //  stdlib has no
-        check(::fsync(dfd) == 0, "dat2 fsync");          //   Sync at all)
-        ::close(dfd);                                    // v1 LEAKED this fd:
-    }                                                    //  descriptors are a
-                                                         //  finite per-process
-                                                         //  resource — Go's
-                                                         //  f.Sync() wraps
-                                                         //  fsync(fd) on the
-                                                         //  fd it ALREADY has
+    {                                                      //   + REAL fsync
+        int dfd = ::open((tmp / "dat2").c_str(), O_RDWR);  // (POSIX; O_RDWR
+        check(dfd >= 0, "dat2 re-open");                   //  avoids EBADF on
+        check(::fsync(dfd) == 0, "dat2 fsync");            //  strict POSIX;
+        ::close(dfd);                                      //  v1 leaked dfd)
+    }                                                      // Go's f.Sync()
+                                                           // wraps fsync on
+                                                           // the fd it owns
 
     // ---- Go: w := bufio.NewWriter(f) … w.Flush() ----
     // In C++ you'd write NOTHING HERE — f is already buffered (that's
@@ -91,6 +89,7 @@ int main() {
     class BufferedWriter {                                 // bufio.Writer port
       public:
         explicit BufferedWriter(std::ostream& o) : out_(o) {}
+        ~BufferedWriter() { flush(); }                     // RAII flush on exit
         std::size_t writeString(const std::string& s) {    // w.WriteString
             buffer_ += s;                                  //  (Go wraps an
             return s.size();                               //   io.Writer; we
@@ -101,16 +100,23 @@ int main() {
                 buffer_.clear();                           //   data NEVER
             }                                              //   reaches f —
         }
-      private:                                             //   reaches f —
-        std::ostream& out_;                                //   THE classic
-        std::string buffer_;                               //   Go bug the
-    };                                                     //   type system
-    BufferedWriter w(f);                                   //   does NOT
-    w.writeString("buffered\n");                           //   prevent (the
-    std::printf("wrote %d bytes\n", 9);                    //   Flush-forgot
-    w.flush();                                             //   disaster;
-    //   C++'s dtor-flushes makes it impossible to lose data on
-    //   scope exit — but NOT on ::exit(), which skips dtors (Exit topic))
+      private:                                             //   THE classic
+        std::ostream& out_;                                //   Go bug the
+        std::string buffer_;                               //   type system
+    };                                                     //   does NOT
+    {                                                      //   prevent (the
+        BufferedWriter w(f);                               //   Flush-forgot
+        w.writeString("buffered\n");                       //   disaster;
+        std::printf("wrote %d bytes\n", 9);                //   C++'s dtor-
+        w.flush();                                         //   flushes makes
+    }                                                      //   it impossible
+    //   to lose data on scope exit — though NOT on ::exit(), which
+    //   skips destructors; see the Exit topic)
+
+    f.close();
+    std::error_code ec;
+    fs::remove(tmp / "dat1", ec);                          // leave /tmp clean
+    fs::remove(tmp / "dat2", ec);
 
     // Scorecard, this page alone:
     //   os.WriteFile            ofstream, 2 lines        (~parity)
@@ -122,5 +128,5 @@ int main() {
     //   bufio.Writer            you ALREADY have one     (inverted lesson)
     // ReadingFiles + this file together = the Go io/os tour, ported:
     // Go makes buffering a CHOICE you must remember; C++ makes it a
-    // FACT you must remember to escape (std::nounicodebuf aside).
+    // FACT you must remember to escape (std::unitbuf aside).
 }

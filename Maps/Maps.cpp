@@ -5,21 +5,23 @@
 // has TWO choices and picking is a real decision:
 //   std::unordered_map — the Go map analogue: O(1), random iteration
 //   std::map           — a red-black TREE: O(log n), SORTED iteration
-// This port uses unordered_map (the Go one); output order is therefore
-// unspecified — Go's map printing is random order too, so we print
-// deterministically via a helper.
+// This port uses unordered_map (the Go one); range-for iteration order
+// is therefore unspecified bucket order (Go randomizes range order on
+// purpose), while Go's fmt.Println(m) sorts keys since Go 1.12 — so our
+// printMap helper copies through std::map for deterministic output.
 #include <iostream>
 #include <map>
 #include <string>
 #include <unordered_map>
 
-// Go's fmt.Println(m) prints map[k:v ...] in random order. No
-// reflection in C++, so printing a container is always BYOB:
+// Go's fmt.Println(m) prints map[k:v ...] sorted by key. No reflection
+// in C++, so printing a container is always BYOB:
 template <typename M>
 void printMap(const std::string& label, const M& m) {
+    std::map<typename M::key_type, typename M::mapped_type> sorted(m.begin(), m.end());
     std::cout << label << " {";
     bool first = true;
-    for (const auto& [k, v] : m) {             // bindings over pairs
+    for (const auto& [k, v] : sorted) {        // bindings over sorted pairs
         if (!first) std::cout << ", ";
         std::cout << "\"" << k << "\":" << v;
         first = false;

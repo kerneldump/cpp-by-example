@@ -3,10 +3,9 @@
 
 // Three porting routes, each covering a DIFFERENT slice of what
 // `...int` means — pick by who fixes the argument count:
-#include <cstdio>
-#include <functional>
 #include <iostream>
 #include <numeric>
+#include <tuple>
 #include <vector>
 
 // (1) std::initializer_list — the closest to `nums ...int` for FIXED-
@@ -28,11 +27,11 @@ void sumInit(std::initializer_list<int> nums) {
 //     arity AND, uncontrolled, any types — the type system moves the
 //     guard from the signature to the call site):
 template <class... Ints>                       // the pack declaration
-void sumPack(int first, Ints... rest) {        // int + pack = Go's
-    std::vector<int> nums{first, rest...};     //  (no …int equivalent:
-    std::cout << "[";                          //   Go's first arg is also
-    for (size_t i = 0; i < nums.size(); ++i)   //   in the pack — C++ packs
-        std::cout << (i ? " " : "") << nums[i];//   can follow required
+void sumPack(Ints... rest) {                   // 0-or-more args, like Go's
+    std::vector<int> nums{rest...};            //  `nums ...int`: braces
+    std::cout << "[";                          //  reject narrowing while
+    for (size_t i = 0; i < nums.size(); ++i)   //  accepting 0..N ints
+        std::cout << (i ? " " : "") << nums[i];
     std::cout << "] " << std::accumulate(nums.begin(), nums.end(), 0)
               << std::endl;                    // std::reduce (C++17!) =
 }                                              //  the whole loop: see below
@@ -71,9 +70,9 @@ int main() {
     // Go has folds nowhere; accumulate/reduce are the <numeric> route.
 
     // The std::accumulate line above deserves the footnote it earns:
-    // std::reduce (same header, C++17) = accumulate + an execution
-    // policy — std::reduce(std::par, …) parallelizes the sum with three
-    // characters. Go's variadic sum has no such upgrade path (a Go
+    // std::reduce (same header, C++17) = accumulate + an <execution>
+    // policy — std::reduce(std::execution::par, …) parallelizes the sum.
+    // Go's variadic sum has no such upgrade path (a Go
     // sum() parallelizes via… goroutines + channels, i.e. rewriting
     // the function; the template route keeps ONE function body).
 

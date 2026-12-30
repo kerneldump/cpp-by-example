@@ -12,6 +12,7 @@
 // what it DOES).
 #include <array>
 #include <cerrno>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -82,6 +83,8 @@ Result run(const std::vector<std::string>& argv) {
     if (WIFEXITED(status)) {
         r.exitCode = WEXITSTATUS(status);            // Go's ExitError.ExitCode()
         r.execFailed = (r.exitCode == 127);          // our *exec.Error marker
+    } else if (WIFSIGNALED(status)) {
+        r.exitCode = 128 + WTERMSIG(status);         // signal death (shell convention)
     }
     return r;
 }
@@ -127,18 +130,26 @@ int main() {
     //            grepCmd.Start(); grepIn.Write(...); grepIn.Close()
     //            grepBytes, _ := io.ReadAll(grepOut); grepCmd.Wait()
     int in[2], out[2];
-    ::pipe(in);   // StdinPipe: parent writes -> child's fd 0
-    ::pipe(out);  // StdoutPipe: child's fd 1 -> parent reads
+    if (::pipe(in) != 0 || ::pipe(out) != 0) {       // StdinPipe / StdoutPipe
+        std::perror("pipe");
+        return 1;
+    }
     pid_t pid = ::fork();
+    if (pid < 0) {
+        std::perror("fork");
+        return 1;
+    }
     if (pid == 0) {
-        ::dup2(in[0], STDIN_FILENO);
-        ::dup2(out[1], STDOUT_FILENO);
+        if (::dup2(in[0], STDIN_FILENO) < 0 || ::dup2(out[1], STDOUT_FILENO) < 0)
+            std::_Exit(126);
         ::close(in[0]); ::close(in[1]); ::close(out[0]); ::close(out[1]);
         ::execlp("grep", "grep", "hello", static_cast<char*>(nullptr));
         std::_Exit(127);
     }
     ::close(in[0]); ::close(out[1]);
-    ::write(in[1], "hello grep\ngoodbye grep", 22);  // grepIn.Write(...)
+    const char grepInput[] = "hello grep\ngoodbye grep";
+    if (::write(in[1], grepInput, sizeof(grepInput) - 1) < 0)  // grepIn.Write(...)
+        std::perror("write");
     ::close(in[1]);                                  // grepIn.Close() —
     std::string grepBytes;                           // WITHOUT THIS CLOSE
     std::array<char, 4096> buf;                      // grep waits for EOF

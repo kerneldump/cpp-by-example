@@ -69,12 +69,12 @@ class Channel {                                // our Channel + close()
         std::lock_guard<std::mutex> lk(m_);     //  half of ClosingChannels
         closed_ = true;                         //  finally earns its keep
         cv_.notify_all();                       // — notify_all, not one:
-    }                                           //  parked receivers AND
+    }                                           //  parked receivers AND senders
     bool closedAndEmpty() {                    // service's exit predicate:
         std::lock_guard<std::mutex> lk(m_);     //  "closed AND drained" —
         return closed_ && q_.empty();           //  range-over-channel's end
     }                                          //  condition, same fact
-  private:                                     //  condition, same fact
+  private:
     size_t cap_;
     bool closed_ = false;
     std::deque<T> q_;

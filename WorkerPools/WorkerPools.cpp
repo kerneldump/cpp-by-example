@@ -12,6 +12,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <iostream>
 #include <mutex>
 #include <optional>
@@ -106,9 +107,9 @@ int main() {
     for (int w = 1; w <= 3; ++w)                 //  { go worker(…) }
         workers.emplace_back(worker, w, std::ref(jobs), std::ref(results));
                                                  //  std::ref! threads COPY
-                                                 //  their arguments by —
-                                                 //  this is the C++ tax Go
-                                                 //  never charges: passing
+                                                 //  their arguments by
+                                                 //  default — this is the
+                                                 //  C++ tax Go never charges: passing
                                                  //  a Channel by value
                                                  //  would COPY it (and our
                                                  //  Channel's mutex makes

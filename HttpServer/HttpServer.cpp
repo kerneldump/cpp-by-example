@@ -6,16 +6,18 @@
 // for the client serves here.
 #include <httplib.h>   // via `make deps`
 
-#include <chrono>
 #include <iostream>
 #include <string>
 #include <thread>
 
 // Go:   func hello(w http.ResponseWriter, req *http.Request) {
 //           fmt.Fprintf(w, "hello\n") }
-// httplib's handler signature inverts Go's: the RESPONSE is the RETURN
-// value (Result) instead of a writer you push into. Fewer ways to
-// forget to write; no Flush() to remember either.
+// httplib keeps Go's PUSH model on the server side: the handler returns
+// void and fills httplib::Response& — the same shape as writing into
+// http.ResponseWriter, down to res.set_content ≈ fmt.Fprintf(w, …).
+// The Result-returning side is the CLIENT (httplib::Client::Get →
+// Result, where Go returns (*Response, error)): same two shapes,
+// opposite directions.
 int main(int argc, char* argv[]) {
     bool selftest = argc > 1 && std::string(argv[1]) == "--selftest";
 
@@ -51,9 +53,14 @@ int main(int argc, char* argv[]) {
             std::cout << (ok ? "ok   " : "FAIL ") << what << std::endl;
             if (!ok) ++failures;
         };
-        std::thread srv([&] { server.listen("127.0.0.1", 8090); });
-        std::this_thread::sleep_for(std::chrono::milliseconds(200));  // let it bind
-        httplib::Client cli("http://127.0.0.1:8090");
+        int port = server.bind_to_any_port("127.0.0.1");   // port 0: collision-free
+        if (port <= 0) {
+            std::cerr << "FAIL bind_to_any_port" << std::endl;
+            return 1;
+        }
+        std::thread srv([&] { server.listen_after_bind(); });
+        server.wait_until_ready();
+        httplib::Client cli("127.0.0.1", port);
         auto rh = cli.Get("/hello");
         expect("/hello -> 200 body `hello\\n`",
                rh && rh->status == 200 && rh->body == "hello\n");

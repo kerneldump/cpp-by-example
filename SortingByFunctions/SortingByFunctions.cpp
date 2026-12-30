@@ -9,7 +9,6 @@
 // (plain slices.Sort is the Sorting topic; both use std::sort/Go's
 // slices.Sort — introsort vs pdqsort, both in place, neither stable).
 #include <algorithm>
-#include <functional>          // std::less (the cmp.Compare equivalent)
 #include <iostream>
 #include <string>
 #include <vector>
@@ -17,7 +16,8 @@
 namespace {
 template <typename T>
 void print(const std::string& label, const std::vector<T>& v) {   // [a b c]
-    std::cout << label << " [";
+    if (!label.empty()) std::cout << label << " ";
+    std::cout << "[";
     for (size_t i = 0; i < v.size(); ++i) std::cout << (i ? " " : "") << v[i];
     std::cout << "]" << std::endl;
 }
@@ -42,10 +42,9 @@ int main() {
     // `return a.size() <= b.size()`, which compiles, "works" on small
     // inputs, and corrupts sort internals on bigger ones. The famous
     // stackoverflow.com/q/9023243 (billions of views class): "std::sort
-    // crash with <= comparator". Go structurally cannot have this bug.
-    std::vector<int> check{3, 1, 2};
-    // std::sort(check.begin(), check.end(), [](int a, int b){ return a <= b; });
-    //  // ^ UNDEFINED — the crash the Go programmer cannot predict
+    // crash with <= comparator". Go structurally cannot have this bug:
+    //   std::sort(v.begin(), v.end(), [](int a, int b) { return a <= b; });
+    //   // ^ UNDEFINED — violates irreflexivity when a == b
 
     // Go:   type Person struct { name string; age int }
     //       slices.SortFunc(people, func(a, b Person) int {
@@ -71,11 +70,11 @@ int main() {
         if (a.age != b.age) return a.age < b.age;
         return a.name < b.name;                  // tie-break: the manual
     });                                          //   cmp.Or of Go 1.22
-    // (C++20 gives cmp.Compare(a.age,b.age) < 0 || (== 0 && cmp.Compare(
-    //  a.name,b.name) < 0) — or std::tie-style tuples pre-20:
-    //  std::make_tuple(a.age,a.name) < make_tuple(...) — tuple compare IS
-    //  Go's cmp.Or chain, and it predates Go's by two decades.)
-    print("by age,name:", [&] {                  // [{TJ 25} {Jax 37} {Alex 72}]
+    // (C++20's `<=>` three-way operator is the real cmp.Compare
+    //  counterpart, and pre-C++20 std::tie(a.age, a.name) <
+    //  std::tie(b.age, b.name) does lexicographic tie-breaking in one
+    //  expression — predating Go 1.22's cmp.Or chain by two decades.)
+    print("by age,name:", [&] {                  // by age,name: [TJ/25 Jax/37 Alex/72]
         std::vector<std::string> s;
         for (auto& p : people) s.push_back(p.name + "/" + std::to_string(p.age));
         return s;

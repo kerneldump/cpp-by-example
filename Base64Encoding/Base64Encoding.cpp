@@ -4,44 +4,46 @@
 // NOTE: the C++ standard library has NO base64 (and no crypto/encoding
 // of any kind — Go's stdlib is huge here, C++'s is not). We pull in
 // cppcodec, a real header-only library (MIT), fetched into deps/ by
-// `make deps` — see the Makefile and cpp/README.md.
+// `make deps` — see the Makefile and README.md.
 
-// The "default" alias = RFC 4648 alphabet with standard padding,
-// i.e. Go's base64.StdEncoding.
+// Include the specific variant headers rather than base64_default_*.hpp
+// (whose global `using base64 = ...` alias trips -Wshadow if aliased in main):
+#include <cppcodec/base64_rfc4648.hpp>
+#include <cppcodec/base64_url.hpp>
+
 #include <cstdint>
-#include <cppcodec/base64_default_rfc4648.hpp>
-
+#include <exception>
 #include <iostream>
 #include <string>
+#include <vector>
 
 int main() {
-    using base64 = cppcodec::base64_rfc4648;
+    using StdBase64 = cppcodec::base64_rfc4648;   // Go: base64.StdEncoding
+    using UrlBase64 = cppcodec::base64_url;       // Go: base64.URLEncoding
 
-    // Go:   encoding := base64.StdEncoding.EncodeToString(bytes)
-    // encode() takes any byte range; a std::string works directly.
-    const std::string s = "hello world";
-    const std::string encoded = base64::encode(s);
-    std::cout << "encoded string " << s << " to: " << encoded << std::endl;
-    // aGVsbG8gd29ybGQ=  — identical to Go's StdEncoding output (same RFC)
+    // Go:   data := "abc123!?$*&()'-=@~"
+    // Chosen so standard (+/) and URL-safe (-_) alphabets visibly diverge:
+    const std::string data = "abc123!?$*&()'-=@~";
 
-    // Go:   decoded, err := base64.StdEncoding.DecodeString(encoded)
-    // Go's DecodeString returns []byte; cppcodec's decode() returns
-    // std::vector<uint8_t> — the C++ answer to "a pile of bytes".
-    // Turning bytes back into TEXT is your explicit choice (here:
-    // straight to std::string), NOT automatic like Go's string([]byte).
-    //
-    // Go reports bad input as an error value; C++ THROWS instead —
-    // the first real taste of Go-error vs C++-exception philosophy.
+    // Go:   sEnc := b64.StdEncoding.EncodeToString([]byte(data))
+    const std::string sEnc = StdBase64::encode(data);
+    std::cout << sEnc << std::endl;               // YWJjMTIzIT8kKiYoKSctPUB+
+
+    // Go:   sDec, _ := b64.StdEncoding.DecodeString(sEnc)
+    // Go's DecodeString returns ([]byte, error); cppcodec's decode()
+    // returns std::vector<uint8_t> and THROWS on malformed input —
+    // turning raw bytes back into std::string is explicit:
     try {
-        const std::vector<uint8_t> bytes = base64::decode(encoded);
-        const std::string decoded(bytes.begin(), bytes.end());  // bytes → text
-        std::cout << "decoded string " << encoded << " to: " << decoded << std::endl;
-    } catch (const std::exception& e) {
-        // Go equivalent of checking `if err != nil` after DecodeString.
-        std::cout << "decoding error: " << e.what() << std::endl;
-    }
+        const std::vector<uint8_t> sBytes = StdBase64::decode(sEnc);
+        std::cout << std::string(sBytes.begin(), sBytes.end()) << std::endl;
 
-    // (Go's RawURLEncoding / URLEncoding equivalents in cppcodec are
-    // base64_default_url_unpadded.hpp / base64_default_url.hpp —
-    // swap the include and the using-declaration.)
+        // Go:   uEnc := b64.URLEncoding.EncodeToString([]byte(data))
+        const std::string uEnc = UrlBase64::encode(data);
+        std::cout << uEnc << std::endl;           // YWJjMTIzIT8kKiYoKSctPUB-  (note '-' vs '+')
+        const std::vector<uint8_t> uBytes = UrlBase64::decode(uEnc);
+        std::cout << std::string(uBytes.begin(), uBytes.end()) << std::endl;
+    } catch (const std::exception& e) {
+        std::cout << "decoding error: " << e.what() << std::endl;
+        return 1;
+    }
 }

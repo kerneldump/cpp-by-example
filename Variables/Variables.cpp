@@ -11,7 +11,7 @@ int main() {
     // Go:   var a = "initial"
     //
     // C++ declares by writing `type name = value`. There is no `var`
-    // keyword for this (C++20's `auto` plays that role — see `f`).
+    // keyword for this (C++11's `auto` plays that role — see `f`).
     // We use std::string, not the raw "..." type, so the variable
     // behaves like Go's string: copyable, comparable, knows its length.
     std::string a = "initial";

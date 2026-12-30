@@ -16,6 +16,7 @@
 #include <cctype>
 #include <cerrno>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <iostream>
 #include <mutex>
@@ -29,7 +30,7 @@
 std::atomic<bool> shutdownRequested{false};   // Go: ctx/Close on listener;
                                               // here: flag + accepted thread
 void handleConnection(int fd) {               // Go: func handleConnection(conn
-    std::string message, line;                //  net.Conn) + bufio.Reader
+    std::string message;                      //  net.Conn) + bufio.Reader
     char c;
     while (::recv(fd, &c, 1, 0) == 1) {       // ReadString('\n') ported byte
         if (c == '\n') break;                 //  at a time (slow but exact;
@@ -157,6 +158,7 @@ int main(int argc, char** argv) {
     ::inet_pton(AF_INET, "127.0.0.1", &server.sin_addr);
     if (::connect(client, reinterpret_cast<sockaddr*>(&server), sizeof server) < 0) {
         std::perror("selftest connect");
+        ::close(client);
         cleanup();                                  // NOT bare `return 1`:
         return 1;                                   //  that aborts via ~thread
     }

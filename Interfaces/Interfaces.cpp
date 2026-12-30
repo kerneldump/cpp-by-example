@@ -39,11 +39,15 @@ struct rect : geometry {
     // tried to assign it; C++ catches it at the method itself).
 };
 
+// ISO C++17 <cmath> does NOT guarantee POSIX's M_PI (C++20 finally
+// added std::numbers::pi in <numbers>), so define a portable constant:
+constexpr double kPi = 3.14159265358979323846;
+
 struct circle : geometry {
     circle(double r) : radius(r) {}
     double radius;
-    double area() const override { return M_PI * radius * radius; }
-    double perim() const override { return 2 * M_PI * radius; }
+    double area() const override { return kPi * radius * radius; }
+    double perim() const override { return 2 * kPi * radius; }
 };
 
 // Go:   fmt.Println(g) — prints {3 4} via REFLECTION; every type is

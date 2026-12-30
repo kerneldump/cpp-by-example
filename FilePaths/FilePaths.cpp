@@ -42,7 +42,9 @@ int main() {
     // requires the file to exist — the "I mean it" version.
 
     // Go:   filepath.Split("a/b/c") → dir "a/b/", file "c" (pair)
-    // Go returns (dir, file); C++ has no tuples — two members again:
+    // Go returns (dir, file); C++ HAS pairs and tuples — see
+    // MultipleReturnValues — but <filesystem> hands you two MEMBERS
+    // instead, which beats constructing a throwaway tuple:
     std::cout << "Split: dir=" << p.parent_path().string() << "/"
               << " file=" << p.filename().string() << std::endl;
 

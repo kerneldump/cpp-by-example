@@ -8,8 +8,9 @@
 // because C++17 has no coroutines, the push shape is hand-rolled and the
 // pull shape is the stdlib original. (C++20 coroutines + C++23
 // std::generator make the push version one-line — the future port.)
-#include <functional>
+#include <cstddef>
 #include <iostream>
+#include <iterator>
 #include <memory>
 
 // Go:   type List[T any] struct { head, tail *element[T] }
@@ -56,12 +57,21 @@ public:                                          //   to "two owners?"
     // needs begin()/end(), which is what this is:
     class iterator {
     public:
-        iterator(const element* p) : p_(p) {}
-        const T& operator*() const { return p_->val; }
+        using iterator_category = std::forward_iterator_tag;
+        using value_type        = T;
+        using difference_type   = std::ptrdiff_t;
+        using pointer           = const T*;
+        using reference         = const T&;
+
+        explicit iterator(const element* p = nullptr) : p_(p) {}
+        reference operator*() const { return p_->val; }
+        pointer operator->() const { return &p_->val; }
         iterator& operator++() { p_ = p_->next.get(); return *this; }
+        iterator operator++(int) { iterator tmp = *this; ++(*this); return tmp; }
+        bool operator==(const iterator& o) const { return p_ == o.p_; }
         bool operator!=(const iterator& o) const { return p_ != o.p_; }
     private:
-        const element* p_;
+        const element* p_ = nullptr;
     };
     iterator begin() const { return iterator(head.get()); }
     iterator end()   const { return iterator(nullptr); }

@@ -14,6 +14,7 @@
 #include <csignal>
 #include <cstring>
 #include <iostream>
+#include <string>
 #include <thread>
 
 namespace {
@@ -93,8 +94,9 @@ int main(int argc, char** argv) {
     //   - a second Ctrl-C while trapped: Go's handler still runs (it's
     //     just Go code); C++'s handler must survive re-entry — keep it
     //     to an atomic store, which is exactly why the rule exists
-    //   - the DEFAULT for untrapped SIGINT is "exit(2)"-equivalent —
-    //     Go and C++ binaries both die on Ctrl-C with NO output; the
+    //   - the DEFAULT for untrapped SIGINT is abnormal termination by
+    //     signal 2 (WIFSIGNALED; shells report 128 + 2 = 130, NOT exit(2)) —
+    //     Go and C++ binaries both die on Ctrl-C with NO cleanup; the
     //     whole point of this topic is that graceful shutdown is opt-in
     //     in both, via this same register-then-wait shape.
     return 0;

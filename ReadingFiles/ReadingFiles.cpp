@@ -4,10 +4,11 @@
 
 // The C++ answer is <fstream> (stdlib — this one the stdlib HAS):
 // ifstream is os.File, read/seekg are Read/Seek. What's missing is
-// the sugar (os.ReadFile → C++23) and check(err)'s panic helper.
-#include <filesystem>
+// the sugar (there is NO std::filesystem::read_file — not in C++23,
+// not in C++26) and check(err)'s panic helper.
 #include <fstream>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 
 // Go:   func check(e error) { if e != nil { panic(e) } }
@@ -19,11 +20,12 @@ void check(bool ok, const std::string& what) {
 
 int main() {
     // Go:   path := filepath.Join(os.TempDir(), "dat")
-    std::string path = "dat";        // `make test` creates it next to us
+    std::string path = "dat";        // `make run` / `make test` stages it next to us
 
     // Go:   dat, err := os.ReadFile(path); fmt.Print(string(dat))
-    // (C++23 finally adds std::filesystem::read_file — until then the
-    //  istreambuf_iterator slurp, which is THE idiom everyone memorizes.)
+    // (No std::filesystem::read_file exists — C++23 did NOT add one,
+    //  nor will C++26; the istreambuf_iterator slurp IS the portable
+    //  os.ReadFile, and it's the idiom everyone memorizes.)
     {
         std::ifstream f(path);
         check(static_cast<bool>(f), "open " + path);     // check(err)
@@ -52,15 +54,20 @@ int main() {
     }
 
     // Go:   r4 := bufio.NewReader(f); b4, _ := r4.Peek(5)
-    // Peek = read WITHOUT advancing — C++ does it with a second handle:
-    // save the position, read, restore (tellg/seekg are bufio's
-    // underlying mechanism made manual).
+    // Peek = read WITHOUT advancing the reader. bufio keeps an internal
+    // buffer you can look at; ifstream has no peek, so the honest port
+    // is what bufio does underneath: remember where you are (tellg),
+    // read, then PUT THE CURSOR BACK (seekg).
     f.seekg(0, std::ios::beg);
     {
         char b4[6] = {0};
+        auto pos = f.tellg();                           // saved state…
         f.read(b4, 5);
         std::cout << f.gcount() << " bytes: " << b4 << std::endl;   // "5 bytes: hello"
-    }
+        f.seekg(pos);                                   // …restored: the
+    }                                                   //  stream did NOT
+                                                        //  advance, as Peek
+                                                        //  promises.
     // f.Close() — there is no Close to call: f's destructor closes it
     // (RAII; Go's forgotten Close leaks the fd, C++ cannot forget).
 

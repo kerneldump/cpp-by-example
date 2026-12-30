@@ -11,11 +11,11 @@
 // instead of panics).
 #include <unistd.h>       // mkstemp, mkdtemp, write, close, unlink
 
-#include <cstdlib>        // EXIT_FAILURE
-#include <cstring>        // strlen
+#include <cstdio>         // perror
 #include <filesystem>     // temp_directory_path, remove_all, path operator/
 #include <fstream>        // the WriteFile port
 #include <iostream>
+#include <string>
 
 namespace fs = std::filesystem;
 
@@ -30,7 +30,12 @@ int main() {
     std::string fname = tpl;
     std::cout << "Temp file name: " << fname << std::endl;
     const char data[] = {1, 2, 3, 4};              // f.Write([]byte{1,2,3,4})
-    if (::write(fd, data, 4) != 4) { std::perror("write"); return 1; }
+    if (::write(fd, data, 4) != 4) {
+        std::perror("write");
+        ::close(fd);
+        ::unlink(fname.c_str());
+        return 1;
+    }
     ::close(fd);                                   // f.Close()
     // defer os.Remove(f.Name()) → manual at scope end (RAII wrapper is
     // production; the Defer topic's ScopeGuard works here too):
@@ -46,11 +51,11 @@ int main() {
 
     // ---- filepath.Join(dname, "file1") + os.WriteFile ----
     fs::path fname2 = fs::path(dname) / "file1";   // operator/ == filepath.Join
-    std::ofstream out(fname2, std::ios::binary);   // WriteFile port:
-    const char d2[] = {1, 2};                      //  ofstream is the whole
-    out.write(d2, 2);                              //  os.WriteFile (binary
-    out.close();                                   //  mode flag does 0666's
-                                                   //  job minus the bits)
+    std::ofstream out(fname2, std::ios::binary);   // WriteFile port: binary
+    const char d2[] = {1, 2};                      //  mode disables newline
+    out.write(d2, 2);                              //  translation; permissions
+    out.close();                                   //  come from umask (or
+                                                   //  fs::permissions after)
     std::cout << "Wrote " << fs::file_size(fname2)
               << " bytes to " << fname2 << std::endl;
 
@@ -69,6 +74,6 @@ int main() {
     //   RemoveAll               ✓  fs::remove_all (returns count removed!)
     // C++'s temp-file story is the clearest example yet of the
     // stdlib-vs-os-package gap: Go's os IS a portable syscall wrapper;
-    // C++17's filesystem is a path ALGEBRA that left the filesystem
-    // (ha) operations — create-temp, chmod, chown — outside.
+    // C++17's filesystem covers paths, removal, and chmod
+    // (fs::permissions), but left create-temp and chown to POSIX.
 }

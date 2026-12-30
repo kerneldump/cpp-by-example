@@ -6,7 +6,6 @@
 // that matters: Go slices are VIEWS (header {ptr,len,cap} over shared
 // backing memory); std::vector is the backing memory ITSELF. That's
 // why `s[2:5]` has no 1:1 port, and why append feels different.
-#include <algorithm>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -40,8 +39,10 @@ int main() {
     //  the same way — both "make" languages pre-fill, unlike `new T[n]`
     //  which leaves garbage.)
     s.assign(3, "");                            // make([]string, 3)
-    std::cout << "emp: [] len: " << s.size()    // Go shows [  ] for the
-              << " cap: " << s.capacity() << std::endl;   //   two empties
+    std::cout << "emp: [";
+    for (size_t i = 0; i < s.size(); ++i) std::cout << (i ? " " : "") << s[i];
+    std::cout << "] len: " << s.size()          // Go shows [  ] for the
+              << " cap: " << s.capacity() << std::endl;   // three empty strings
     s[0] = "a"; s[1] = "b"; s[2] = "c";         // index assignment: same
     print("set", s);                            // set: [a b c]
     std::cout << "get: " << s[2] << std::endl;  // get: c   (s[2] same;
@@ -50,9 +51,7 @@ int main() {
 
     // Go:   s = append(s, "d"); s = append(s, "e", "f")
     s.push_back("d");                           // append(s, "d") — push_back
-    s.push_back("d"); s.pop_back();             //   is append's one-at-a-time
-    s.push_back("e"); s.push_back("f");         //   twin (varargs = repeat it)
-    s[s.size() - 2] = "e"; s[s.size() - 1] = "f";   // (already right — this
+    s.push_back("e"); s.push_back("f");         //   is append's one-at-a-time twin
     print("apd", s);                            // apd: [a b c d e f]
     // append's hidden powers push_back lacks: it RETURNS the (maybe new)
     // slice (`s = append(...)` is mandatory in Go) and it ALIASES — a

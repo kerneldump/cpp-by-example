@@ -8,7 +8,9 @@ int main() {
     // Identical except Go drops the parentheses AROUND the condition and
     // requires the braces; C++ allows omitting braces (the source of
     // Apple's famous "goto fail" bug — Go's mandatory braces are the
-    // lesson learned 30 years later; C++23 now also has if-constexpr etc).
+    // lesson learned 30 years later; C++17 added `if constexpr`, the
+    // compile-time branch template writers lean on — Go needs none of
+    // it, generics that differ per type are just… different code).
     if (7 % 2 == 0) std::cout << "7 is even" << std::endl;
     else            std::cout << "7 is odd" << std::endl;
 
@@ -32,7 +34,13 @@ int main() {
     // Go's only way). C++'s ternary is beloved by no one; most style
     // guides cap its nesting.
     int x = 12;
-    std::cout << (x > 10 ? "x is greater than 10" : "x is less than 10") << std::endl;
+    std::cout << (x > 10 ? "x is greater than 10" : "x is NOT greater than 10")
+              << std::endl;      // NOT "x is less than 10": at x == 10
+                                 //  that label would LIE. Two-way
+                                 //  branches for a three-way world are
+                                 //  the ternary's favorite off-by-one;
+                                 //  Go's if/else-if chain forces you to
+                                 //  spell the middle case out loud.
 
     // There are no parentheses REQUIRED around conditions in... neither?
     // (C++ requires them — the one syntax rule that made Go's version

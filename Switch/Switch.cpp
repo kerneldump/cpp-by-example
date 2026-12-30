@@ -6,8 +6,6 @@
 // two traps Go was invented to fix: FALLTHROUGH and the type switch.
 // (Fallthrough: Go added the break-by-default rule precisely because
 // C programmers' #1 bug is forgetting break. You are about to meet it.)
-#include <chrono>
-#include <cstdio>
 #include <ctime>
 #include <iostream>
 #include <string>
@@ -55,12 +53,12 @@ int main() {
         default: std::cout << "It's a weekday" << std::endl;   // Go's default
     }                                            //  == C++'s default
 
-    // ---- tagless switch: `switch { case cond: … }` — NOT portable ----
-    // C++ case labels must be CONSTANT expressions (the compiler builds
-    // a jump table), so `switch (t.tm_hour < 12) { case true: … }` does
-    // not compile (true is constant but the condition isn't a label).
-    // The honest port is the if/else chain Go's tagless switch sugar-
-    // coats — which is also what C++ reviewers will tell you to write:
+    // ---- tagless switch: `switch { case cond: … }` — NOT in C++ ----
+    // Go's tagless `switch { case c1: … case c2: … }` is shorthand for
+    // `switch true { … }` with RUNTIME case expressions evaluated top-to-
+    // bottom. C++ lets you switch on any integer/bool, but every `case`
+    // label must be a COMPILE-TIME constant expression — so multiple
+    // runtime conditions use the if/else chain Go's syntax sugar-coats:
     if (tm.tm_hour < 12) std::cout << "It's before noon" << std::endl;
     else                 std::cout << "It's after noon" << std::endl;
 

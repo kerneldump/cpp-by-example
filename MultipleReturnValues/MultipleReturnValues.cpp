@@ -6,7 +6,9 @@
 // bindings, and it's genuinely close — the friction is in the CALL
 // SITE ergonomics (declaring the tuple type) and the discard idiom.
 #include <iostream>
-#include <tuple>   // std::tuple, std::pair (in <utility>), get<>, tie
+#include <string>
+#include <tuple>    // std::tuple, std::tie
+#include <utility>  // std::pair
 
 // Go:   func vals() (int, int) { return 3, 7 }
 // C++ pair for TWO (deduced, cheap), tuple for three+.

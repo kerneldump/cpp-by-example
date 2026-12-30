@@ -40,18 +40,18 @@ URL parseURL(const std::string& s) {
     // net.SplitHostPort, LAST colon. IPv6 hosts contain colons, so the
     // split colon must come AFTER the ']' that closes the bracketed
     // host — checking merely "no ] anywhere" left "[::1]:5432" whole
-    // with an empty port (Go's SplitHostPort gives host "[::1]", port
-    // "5432"; it strips the brackets from the returned host too):
+    // with an empty port. Strip any enclosing "[…]" afterwards so
+    // u.host matches Go's u.Hostname() / net.SplitHostPort host whether
+    // or not a port was present:
     if (auto c = auth.rfind(':'); c != std::string::npos &&
         (auth.find(']') == std::string::npos || c > auth.find(']'))) {
-        u.host = auth.substr(0, c);              // host.com
+        u.host = auth.substr(0, c);              // host.com or [::1]
         u.port = auth.substr(c + 1);             // 5432
-        if (u.host.size() > 1 && u.host.front() == '[' &&
-            u.host.back() == ']')                // "[::1]" → "::1", as
-            u.host = u.host.substr(1, u.host.size() - 2);  //  SplitHostPort
     } else {
         u.host = auth;                           // no port → Go gives ""
     }
+    if (u.host.size() > 1 && u.host.front() == '[' && u.host.back() == ']')
+        u.host = u.host.substr(1, u.host.size() - 2);  // "[::1]" → "::1"
     if (slashPos < std::min(qPos, fPos))         // /path
         u.path = s.substr(slashPos, std::min(qPos, fPos) - slashPos);
     // Existence FIRST, then order: at() returns s.size() for ABSENT

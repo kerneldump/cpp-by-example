@@ -11,6 +11,7 @@
 // goroutines topic for the std::thread reality).
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <iostream>
 #include <optional>   // std::optional<T> ≈ Go's (T, bool) return
 #include <string>

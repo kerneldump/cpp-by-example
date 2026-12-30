@@ -12,7 +12,6 @@
 //      our Channel's shape and Go's structure line for line).
 //   3. spawn an After-thread per select — faithful to time.After's
 //      SEMANTICS including its leak (shown last, for the comparison).
-#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
@@ -87,9 +86,10 @@ int main() {
     worker1.join();     // the 2s workers finish regardless — in Go too
     worker2.join();     //  (the goroutine wasn't cancelled by the select)
 
-    // The time.After leak, C++ edition. Go's `case <-time.After(1s)`
-    // spawns a goroutine holding your channel for up to 1s even when the
-    // other branch wins (documented, real, fixed by timers+Stop).
+    // The time.After leak, C++ edition. Pre-Go 1.23, `case <-time.After(1s)`
+    // kept its timer live for up to 1s even when another branch won
+    // (Go 1.23+ lets the GC reclaim unreferenced timers early; in C++
+    // a spawned OS thread cannot be GC'd at all).
     // Option 3 below is that faithful port — a thread parked until T
     // nobody may read from again:
     {

@@ -61,6 +61,11 @@ int main() {
 
     // Missing from this port, present in Go: error WRAPPING
     // (fmt.Errorf("%w")), errors.Is across a wrap chain, and sentinel
-    // errors as package vars. C++23 added exception::what chains via
-    // std::nested_exception (throw_with_nested) — the closest thing.
+    // errors as package vars. C++ has had the closest thing since C++11
+    // (not C++23!): std::nested_exception + std::throw_with_nested —
+    // but it does NOT chain what() for you: the outer what() stays
+    // alone, and walking the chain means calling
+    // std::get_nested_exception and printing each link yourself. Go's
+    // %w/%v machinery does that walk automatically; C++ hands you the
+    // raw material.
 }

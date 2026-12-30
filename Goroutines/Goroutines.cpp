@@ -39,7 +39,10 @@ int main() {
     // WaitGroup-lite: the destructor of a joinable thread CALLS
     // std::terminate — you literally cannot forget to join safely
     // (the "errors are values" philosophy in reverse: forgetting is
-    // fatal, Go's forgotten Wait just deadlocks).
+    // FATAL here, while Go fails softer than folklore says — a
+    // forgotten wg.Wait() does NOT deadlock, main just returns and
+    // kills every unfinished goroutine mid-print, silently; it's a
+    // forgotten wg.Done() that hangs wg.Wait() forever).
     std::vector<std::thread> workers;
     for (int i = 1; i <= 5; ++i)
         workers.emplace_back(worker, i);   // go worker(i)
@@ -58,7 +61,10 @@ int main() {
     // What you'd ACTUALLY use instead of raw threads in C++: a thread
     // POOL (fixed workers + a task queue — channels topic has the
     // queue; one std::thread per task doesn't scale like `go` does),
-    // or C++20 std::execution (the big rewrite, still landing).
+    // or std::execution SENDERS/RECEIVERS (P2300, the big executor
+    // rewrite, C++26 — landing now; the <execution> that already ships
+    // in C++17 headers is only parallel algorithm policies,
+    // std::execution::par, a different animal).
     // "goroutine" has no C++ translation; "worker thread on a pooled
     // executor" is the honest phrase.
 }

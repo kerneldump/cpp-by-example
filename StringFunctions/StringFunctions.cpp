@@ -6,6 +6,7 @@
 // All <string> — the C++ answer is "methods, not package functions"
 // (Go's strings package exists because Go can't add methods to string;
 // C++ made them members from day one). Each port gets one line below.
+#include <cctype>
 #include <iostream>
 #include <string>
 
@@ -18,6 +19,7 @@ auto p = [](const std::string& label, auto&& value) {   // generic lambda
 }  // namespace
 
 int main() {
+    std::cout << std::boolalpha;                  // print true/false like Go's fmt.Println
     // Go:   s.Contains("test", "es")           → true
     std::string t = "test";
     p("Contains:  ", t.find("es") != std::string::npos);
@@ -54,20 +56,22 @@ int main() {
 
     // Go:   s.Replace("foo", "o", "0", -1)      → f00   (-1 = all)
     //       s.Replace("foo", "o", "0", 1)       → f0o   (1 = first only)
-    // no member — the replace loop, parameterized by n (the n == -1 →
-    // keep going case is Go's n argument, ported 1:1):
-    {
-        std::string s = "foo", o;
-        size_t from = 0, n = std::string::npos;    // -1 → replace all
-        size_t pos;
-        for (; n && (pos = s.find('o', from)) != std::string::npos;
-             from = pos + 1, --n) {
+    // no member — the replace loop, parameterized by n (n < 0 → replace
+    // all, matching Go's n argument 1:1):
+    auto replaceN = [](const std::string& s, char fromCh, char toCh, int maxN) {
+        std::string o;
+        size_t from = 0;
+        size_t rem = maxN < 0 ? std::string::npos : static_cast<size_t>(maxN);
+        for (size_t pos; rem && (pos = s.find(fromCh, from)) != std::string::npos;
+             from = pos + 1, --rem) {
             o.append(s, from, pos - from);         // text before the hit
-            o += '0';                              // the replacement
+            o += toCh;                             // the replacement
         }
         o.append(s, from, std::string::npos);      // trailing text
-        p("Replace:   ", o);                        // f00
-    }
+        return o;
+    };
+    p("Replace:   ", replaceN("foo", 'o', '0', -1));  // f00
+    p("Replace:   ", replaceN("foo", 'o', '0', 1));   // f0o
     // (boost::algorithm::replace_all is the production port of the -1 case)
 
     // Go:   s.Split("a-b-c-d-e", "-")            → [a b c d e]

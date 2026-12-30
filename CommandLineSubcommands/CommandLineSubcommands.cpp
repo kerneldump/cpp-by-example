@@ -77,7 +77,9 @@ int main(int argc, char* argv[]) {
         auto p = parseFlags("ping", {"-n"}, args);            //  fs.Int("n",3)
         if (auto f = p.flags.find("-n"); f != p.flags.end()) {
             try {
-                count = std::stoi(f->second);
+                std::size_t pos = 0;
+                count = std::stoi(f->second, &pos);
+                if (pos != f->second.size()) throw std::invalid_argument("trailing");
             } catch (const std::exception&) {                 // Go's parse
                 fail("ping", "invalid value \"" + f->second   //  error, near
                        + "\" for flag -n: parse error");      //  verbatim

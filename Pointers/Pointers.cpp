@@ -84,5 +84,5 @@ int main() {
     // SIGSEGV, sometimes silence, no promise. nullptr (C++11) at least
     // isn't an integer 0 that invites int-vs-pointer confusion.
     int* np = nullptr;                                 // nil, spelled nullptr
-    std::cout << "is null: " << (np == nullptr) << std::endl;   // if np != nil {...}
+    std::cout << "is null: " << std::boolalpha << (np == nullptr) << std::endl;   // if np != nil {...}
 }

@@ -5,11 +5,16 @@
 // powerful but C-style time_t is its weak half. Note what's stdlib vs
 // C-inherited vs missing:
 //   Go time.Now().Unix()      → std::chrono (stdlib)
-//   Go time.Unix(...).Format  → C's gmtime/strftime (NOT stdlib — POSIX)
-//   Go time.Format layouts    → std::format("%Y-%m-%d") (C++20, not C++17)
+//   Go time.Unix(...).Format  → std::gmtime + std::strftime — ISO
+//                                standard <ctime>, the C half of the
+//                                stdlib (NOT POSIX-only; localtime_r
+//                                and friends ARE the POSIX additions)
+//   Go time.Format layouts    → std::format("{:%Y-%m-%d}", t) — the
+//                                C++20 chrono format spec (not C++17)
 #include <chrono>
 #include <ctime>
 #include <iostream>
+#include <string>
 
 using namespace std::chrono;
 

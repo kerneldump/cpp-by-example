@@ -55,8 +55,9 @@ Rune decodeRune(const std::string& s, size_t i) {
 }
 
 // Go's examineRune(r rune) — comparison against 'ส' is comparison
-// against a CODE POINT; spelled U+0E2A in our port (C++ has no 'ส' char
-// literal in a portable way — C++20 adds u8'' / char8_t improvements):
+// against a CODE POINT. Plain 'ส' in C++ is an ill-formed/multichar
+// narrow literal (and C++17's u8'x' allows single-byte ASCII only);
+// C++11's U'ส' (char32_t UTF-32 literal, U+0E2A) IS Go's rune literal:
 void examineRune(char32_t r) {
     if (r == U't') std::cout << "found tee" << std::endl;
     else if (r == U'ส') std::cout << "found so sua" << std::endl;
@@ -117,7 +118,7 @@ int main() {
     }
 
     // What you ship in real code instead of the decoder above:
-    //   utfcpp (header-only, github.com/nemf/cpputf8) — utf8::next/
+    //   utfcpp (header-only, github.com/nemtrif/utfcpp) — utf8::next/
     //   utf8::distance == DecodeRuneInString/RuneCount exactly;
     //   or ICU (full Unicode: case, collation, widths — the whole Go
     //   unicode/ package family). The lesson this page teaches in C++
