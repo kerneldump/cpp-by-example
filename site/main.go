@@ -19,8 +19,8 @@
 package main
 
 import (
-	_ "embed"
 	"context"
+	_ "embed"
 	"flag"
 	"fmt"
 	"html/template"
@@ -46,7 +46,7 @@ import (
 var (
 	srcFlag   = flag.String("src", ".", "repo root (directory containing README.md + topics)")
 	addrFlag  = flag.String("addr", "127.0.0.1:8080", "listen address")
-regenFlag = flag.Bool("regen", false, "ignore cached outputs, re-run every example")
+	regenFlag = flag.Bool("regen", false, "ignore cached outputs, re-run every example")
 )
 
 // makeTimeout caps one `make -s test` (the slowest topics tick ~3s).
@@ -60,11 +60,11 @@ func cacheDir() string { return filepath.Join(*srcFlag, ".site-cache") }
 
 // Topic is one rendered example.
 type Topic struct {
-	Name      string // directory name, e.g. "StringsAndRunes"
-	Title     string // display name, e.g. "Strings And Runes"
-	Segments  []Segment
-	Output    string
-	Interactive bool // true when the example runs a server / signal demo
+	Name             string // directory name, e.g. "StringsAndRunes"
+	Title            string // display name, e.g. "Strings And Runes"
+	Segments         []Segment
+	Output           string
+	Interactive      bool // true when the example runs a server / signal demo
 	Prev, Next       *Topic
 	HasPrev, HasNext bool
 }
@@ -73,8 +73,8 @@ type Topic struct {
 // Docs (a slice of paragraphs), a run of code lines becomes Code
 // (chroma-highlighted HTML).
 type Segment struct {
-	Docs []string       // paragraphs of prose (HTML-escaped by template)
-	Code template.HTML  // chroma output; empty for docs-only segments
+	Docs []string      // paragraphs of prose (HTML-escaped by template)
+	Code template.HTML // chroma output; empty for docs-only segments
 }
 
 var (
