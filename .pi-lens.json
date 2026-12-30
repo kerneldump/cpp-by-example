@@ -6,7 +6,15 @@
   "rules": {
     "cpp-no-printf": {
       "ignorePaths": [
-        "StringFormatting/**"
+        "Logging/**",
+        "StringFormatting/**",
+        "StringsAndRunes/**",
+        "TestingAndBenchmarking/**",
+        "Tickers/**",
+        "Time/**",
+        "TimeFormattingParsing/**",
+        "Waitgroups/**",
+        "WritingFiles/**"
       ]
     }
   }

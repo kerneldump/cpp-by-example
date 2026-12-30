@@ -44,7 +44,7 @@ cpp-by-example/
 Conventions:
 
 - **Directory name**: CamelCase, no spaces (`HelloWorld`, `IfElse`,
-  `ForLoops`), mirroring the gobyexample topic name.
+  `For`), mirroring the gobyexample topic name.
 - **Source file**: the topic directory's name + `.cpp`. One file per
   topic — copy the directory anywhere and it still builds, like copying
   one snippet from gobyexample.com.
@@ -59,7 +59,7 @@ Every topic directory supports the same small interface:
 |-------------------|---------------------------------------------------------|
 | `make`            | Compile the binary (alias of `make all`)                |
 | `make run`        | Build if needed, then execute; `ARGS="…"` passes argv   |
-| `make test`       | Alias for `run` — for these examples, running *is* the test |
+| `make test`       | Run with self-test / demo inputs (alias for `run` on most topics) |
 | `make clean`      | Remove the compiled binary                              |
 | `make deps`       | (dependency topics) fetch third-party code into `deps/` |
 | `make clean-deps` | (dependency topics) remove `deps/`                      |
@@ -125,7 +125,7 @@ feature entirely and a real third-party library fills the gap.
 | [channel-synchronization](https://gobyexample.com/channel-synchronization) | [ChannelSynchronization](ChannelSynchronization/) | done-channel receive ≈ the one-channel ancestor of `wg.Wait()` |
 | [channels](https://gobyexample.com/channels) | [Channels](Channels/) | hand-rolled `Channel<T>` from mutex + condition_variable — Go's biggest head start |
 | [closing-channels](https://gobyexample.com/closing-channels) | [ClosingChannels](ClosingChannels/) | `close()` + drain loop ≈ `for i := range jobs` |
-| [closures](https://gobyexample.com/closures) | [Closures](Closures/) | lambda capture list ≈ Go's automatic capture; the dangling-capture trap demoed |
+| [closures](https://gobyexample.com/closures) | [Closures](Closures/) | lambda capture list ≈ Go's automatic capture; `shared_ptr` vs Go escape analysis |
 | [command-line-arguments](https://gobyexample.com/command-line-arguments) | [CommandLineArguments](CommandLineArguments/) | `argc/argv` ≈ `os.Args` (inherited from C unchanged) |
 | [command-line-flags](https://gobyexample.com/command-line-flags) | [CommandLineFlags](CommandLineFlags/) | library: cxxopts ≈ `flag` package |
 | [command-line-subcommands](https://gobyexample.com/command-line-subcommands) | [CommandLineSubcommands](CommandLineSubcommands/) | hand-rolled dispatcher ≈ a slice of mini-flag-set structs |
@@ -143,7 +143,7 @@ feature entirely and a real third-party library fills the gap.
 | [exit](https://gobyexample.com/exit) | [Exit](Exit/) | `std::exit` skips destructors = `os.Exit` skips defers |
 | [file-paths](https://gobyexample.com/file-paths) | [FilePaths](FilePaths/) | `std::filesystem::path` `operator/` ≈ `filepath.Join` |
 | [for](https://gobyexample.com/for) | [For](For/) | the three loop forms + range-for; labeled-continue lesson |
-| [functions](https://gobyexample.com/functions) | [Functions](Functions/) | the dangling-capture trap demoed, with the `shared_ptr` fix |
+| [functions](https://gobyexample.com/functions) | [Functions](Functions/) | callbacks, recursion, and `shared_ptr` closure capture vs dangling `[&]` |
 | [generics](https://gobyexample.com/generics) | [Generics](Generics/) | templates + `static_assert` ≈ constraints; deduction traps |
 | [goroutines](https://gobyexample.com/goroutines) | [Goroutines](Goroutines/) | `std::thread` reality vs goroutine magic |
 | [http-client](https://gobyexample.com/http-client) | [HttpClient](HttpClient/) | library: cpp-httplib — stdlib has no HTTP |
@@ -182,7 +182,7 @@ feature entirely and a real third-party library fills the gap.
 | [string-functions](https://gobyexample.com/string-functions) | [StringFunctions](StringFunctions/) | `find`/`compare` members vs `strings` package; ASCII-only `toupper` caveat |
 | [strings-and-runes](https://gobyexample.com/strings-and-runes) | [StringsAndRunes](StringsAndRunes/) | hand-rolled UTF-8 decoder == `utf8.DecodeRuneInString`; the range-bytes trap |
 | [struct-embedding](https://gobyexample.com/struct-embedding) | [StructEmbedding](StructEmbedding/) | public inheritance + explicit base lists; the dual-inheritance ambiguity demoed |
-| [structs](https://gobyexample.com/structs) | [Structs](Structs/) | designated initializers; `operator<<` ≈ `fmt` `%v`; deep-copy vs Go aliasing |
+| [structs](https://gobyexample.com/structs) | [Structs](Structs/) | aggregate initialization; `operator<<` ≈ `fmt` `%v`; deep-copy vs Go aliasing |
 | [switch](https://gobyexample.com/switch) | [Switch](Switch/) | mandatory `break`; tagless switch → if-chain; type switch = `variant` + `visit` |
 | [tcp-server](https://gobyexample.com/tcp-server) | [TcpServer](TcpServer/) | raw POSIX sockets; the `SO_REUSEADDR` line `net.Listen` sets invisibly |
 | [temporary-files-and-directories](https://gobyexample.com/temporary-files-and-directories) | [TemporaryFilesAndDirectories](TemporaryFilesAndDirectories/) | `mkstemp`/`mkdtemp` (`fs::unique_path` was REMOVED from C++17) |
@@ -217,13 +217,13 @@ policy these examples follow:
 
 | Library | License | Fetched by | Used in |
 |---|---|---|---|
-| [cppcodec](https://github.com/tplgy/cppcodec) | MIT | git clone | Base64Encoding |
+| [cppcodec](https://github.com/tplgy/cppcodec) v0.2 | MIT | git clone | Base64Encoding |
 | [cxxopts](https://github.com/jarro2783/cxxopts) v3.2.1 | MIT | git clone | CommandLineFlags |
 | [cpp-httplib](https://github.com/yhirose/cpp-httplib) v0.16.0 | MIT | git clone | HttpClient, HttpServer |
 | [nlohmann/json](https://github.com/nlohmann/json) v3.11.3 | MIT | curl (single header) | Json, TextTemplates |
 | [inja](https://github.com/pantor/inja) v3.4.0 | MIT | curl (single header) | TextTemplates |
 | [pugixml](https://github.com/zeux/pugixml) v1.14 | MIT | git clone + `-w`-compiled obj | Xml |
-| [crypto-algorithms](https://github.com/brainhub/SHA256Lib) sha256 (Brad Conte) | public domain | curl (two files) | Sha256Hashes |
+| [crypto-algorithms](https://github.com/B-Con/crypto-algorithms) sha256 (Brad Conte) | public domain | curl (two files) | Sha256Hashes |
 | [chroma](https://github.com/alecthomas/chroma) v2 | MIT | Go module | site/ syntax highlighting (Go tooling, not an example) |
 
 Dependencies are version-pinned and included via `-isystem` so vendor

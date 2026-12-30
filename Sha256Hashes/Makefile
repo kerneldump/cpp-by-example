@@ -1,19 +1,29 @@
 # Portable Makefile for Sha256Hashes — works on macOS (clang++) and
-# Linux/Docker (g++). Each topic directory in cpp/ has its own Makefile.
+# Linux (g++). Each topic directory has its own standalone Makefile.
 
 CXX_STD := -std=c++17
 CXXFLAGS := $(CXX_STD) -Wall -Wextra -Werror
 
 # Pick a compiler per platform: clang++ is native on macOS, g++ on Linux.
 UNAME_S := $(shell uname -s)
-ifeq ($(UNAME_S),Darwin)
-    CXX ?= clang++
-else
-    CXX ?= g++
+ifneq ($(filter default undefined,$(origin CXX)),)
+    ifeq ($(UNAME_S),Darwin)
+        CXX := clang++
+    else
+        CXX := g++
+    endif
 endif
 
 TARGET := Sha256Hashes
 SRC := Sha256Hashes.cpp
+
+ifneq ($(filter default undefined,$(origin CC)),)
+    ifeq ($(UNAME_S),Darwin)
+        CC := clang
+    else
+        CC := gcc
+    endif
+endif
 
 # Extra link flags (e.g. -pthread for std::thread topics).
 LDLIBS :=
@@ -22,7 +32,8 @@ LDLIBS :=
 # curl-fetched — same single-file policy as Json's nlohmann header).
 DEP_DIR := deps
 DEP_NAME := crypto-algorithms
-DEP_BASE := https://raw.githubusercontent.com/B-Con/crypto-algorithms/master
+DEP_REV := cfbde48414baacf51fc7c74f275190881f037d32
+DEP_BASE := https://raw.githubusercontent.com/B-Con/crypto-algorithms/$(DEP_REV)
 DEP_INC := -isystem $(DEP_DIR)/$(DEP_NAME)
 DEP_OBJ := sha256_dep.o
 
@@ -36,10 +47,10 @@ $(DEP_DIR)/$(DEP_NAME)/sha256.c $(DEP_DIR)/$(DEP_NAME)/sha256.h:
 
 deps: $(DEP_DIR)/$(DEP_NAME)/sha256.c $(DEP_DIR)/$(DEP_NAME)/sha256.h
 
-# Compile the vendored C file WITHOUT our -Wall -Wextra -Werror (-w):
+# Compile the vendored C file as C11 WITHOUT our -Wall -Wextra -Werror (-w):
 # it isn't our code; -isystem exempts its header the same way.
 $(DEP_OBJ): $(DEP_DIR)/$(DEP_NAME)/sha256.c $(DEP_DIR)/$(DEP_NAME)/sha256.h
-	$(CXX) $(CXX_STD) -O2 -w -c $< -o $@
+	$(CC) -std=c11 -O2 -w -c $< -o $@
 
 $(TARGET): $(SRC) $(DEP_OBJ)
 	$(CXX) $(CXXFLAGS) $(DEP_INC) -o $@ $(SRC) $(DEP_OBJ) $(LDLIBS)

@@ -1,16 +1,18 @@
 # Portable Makefile for ReadingFiles — works on macOS (clang++) and
-# Linux/Docker (g++). Each topic directory in cpp/ has its own Makefile.
-# Copy this template for new topics; change ReadingFiles only (see cpp/README.md).
+# Linux (g++). Each topic directory has its own standalone Makefile.
+# Copy this template for new topics; change ReadingFiles only (see README.md).
 
 CXX_STD := -std=c++17
 CXXFLAGS := $(CXX_STD) -Wall -Wextra -Werror
 
 # Pick a compiler per platform: clang++ is native on macOS, g++ on Linux.
 UNAME_S := $(shell uname -s)
-ifeq ($(UNAME_S),Darwin)
-    CXX ?= clang++
-else
-    CXX ?= g++
+ifneq ($(filter default undefined,$(origin CXX)),)
+    ifeq ($(UNAME_S),Darwin)
+        CXX := clang++
+    else
+        CXX := g++
+    endif
 endif
 
 TARGET := ReadingFiles
@@ -26,17 +28,14 @@ all: $(TARGET)
 $(TARGET): $(SRC)
 	$(CXX) $(CXXFLAGS) -o $@ $< $(LDLIBS)
 
-# Build and execute — this is the "test" for these examples.
-# Pass command-line arguments with ARGS, e.g. make run ARGS="foo bar"
+# Stage the Go page's sample file (echo hello/go > /tmp/dat) as ./dat
+# next to the binary for both `make run` and `make test`, then clean up.
 run: $(TARGET)
-	./$(TARGET) $(ARGS)
+	@printf 'hello\ngo\n' > dat
+	./$(TARGET) $(ARGS); rc=$$?; rm -f dat; exit $$rc
 
-# `make test` also stages the Go page's manual setup step
-# (echo hello/go > /tmp/dat) as ./dat next to the binary.
-test: $(TARGET)
-	printf 'hello\ngo\n' > dat
-	./$(TARGET) $(ARGS)
-	rm -f dat
+# Alias for run, so `make test` works too.
+test: run
 
 clean:
 	rm -f $(TARGET) dat

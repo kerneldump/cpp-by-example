@@ -1,16 +1,18 @@
 # Portable Makefile for CommandLineFlags — works on macOS (clang++) and
-# Linux/Docker (g++). Each topic directory in cpp/ has its own Makefile.
-# Copy this template for new topics; change CommandLineFlags only (see cpp/README.md).
+# Linux (g++). Each topic directory has its own standalone Makefile.
+# Copy this template for new topics; change CommandLineFlags only (see README.md).
 
 CXX_STD := -std=c++17
 CXXFLAGS := $(CXX_STD) -Wall -Wextra -Werror
 
 # Pick a compiler per platform: clang++ is native on macOS, g++ on Linux.
 UNAME_S := $(shell uname -s)
-ifeq ($(UNAME_S),Darwin)
-    CXX ?= clang++
-else
-    CXX ?= g++
+ifneq ($(filter default undefined,$(origin CXX)),)
+    ifeq ($(UNAME_S),Darwin)
+        CXX := clang++
+    else
+        CXX := g++
+    endif
 endif
 
 TARGET := CommandLineFlags
@@ -47,8 +49,8 @@ $(TARGET): $(SRC) $(DEP_DIR)/$(DEP_NAME)
 run: $(TARGET)
 	./$(TARGET) $(ARGS)
 
-# Alias for run, so `make test` works too. For this CLI topic the test
-# runs the go-by-example demo invocation.
+# For this CLI topic, `make test` runs the go-by-example demo invocation
+# (bare `make run` prints the default values).
 test: $(TARGET)
 	./$(TARGET) --word hello --bool --numb 13 765 emails
 

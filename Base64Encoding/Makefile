@@ -1,16 +1,18 @@
 # Portable Makefile for Base64Encoding — works on macOS (clang++) and
-# Linux/Docker (g++). Each topic directory in cpp/ has its own Makefile.
-# Copy this template for new topics; change Base64Encoding only (see cpp/README.md).
+# Linux (g++). Each topic directory has its own standalone Makefile.
+# Copy this template for new topics; change Base64Encoding only (see README.md).
 
 CXX_STD := -std=c++17
 CXXFLAGS := $(CXX_STD) -Wall -Wextra -Werror
 
 # Pick a compiler per platform: clang++ is native on macOS, g++ on Linux.
 UNAME_S := $(shell uname -s)
-ifeq ($(UNAME_S),Darwin)
-    CXX ?= clang++
-else
-    CXX ?= g++
+ifneq ($(filter default undefined,$(origin CXX)),)
+    ifeq ($(UNAME_S),Darwin)
+        CXX := clang++
+    else
+        CXX := g++
+    endif
 endif
 
 TARGET := Base64Encoding
@@ -24,7 +26,8 @@ LDLIBS :=
 DEP_DIR := deps
 DEP_NAME := cppcodec
 DEP_URL := https://github.com/tplgy/cppcodec
-DEP_INC := -I$(DEP_DIR)/$(DEP_NAME)
+DEP_TAG := v0.2
+DEP_INC := -isystem $(DEP_DIR)/$(DEP_NAME)
 
 .PHONY: all run test clean deps clean-deps
 
@@ -32,7 +35,7 @@ all: $(TARGET)
 
 $(DEP_DIR)/$(DEP_NAME):
 	@mkdir -p $(DEP_DIR)
-	git clone -q --depth 1 $(DEP_URL) $@
+	git clone -q --depth 1 --branch $(DEP_TAG) $(DEP_URL) $@
 
 deps: $(DEP_DIR)/$(DEP_NAME)
 
