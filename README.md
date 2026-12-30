@@ -85,7 +85,9 @@ output into the program-output pane.
 
 ```console
 $ cd site
-$ go run .            # then open http://127.0.0.1:8080
+$ make start          # build & start in background on http://127.0.0.1:8080/
+$ make open           # optional: open in default browser
+$ make stop           # stop the background server (or `make run` for foreground)
 ```
 
 (Requires Go 1.25+ — chroma v2's minimum. Pin an older chroma in

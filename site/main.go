@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"html/template"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -330,6 +331,10 @@ func main() {
 		}
 	}
 	topics := readTopics()
+	ln, err := net.Listen("tcp", *addrFlag)
+	if err != nil {
+		log.Fatal(err)
+	}
 	topicNames = map[string]bool{}
 	for i := range topics {
 		topicNames[topics[i].Name] = true
@@ -398,5 +403,5 @@ func main() {
 	})
 
 	log.Printf("cpp-by-example site: http://%s/ (%d topics)", *addrFlag, len(topics))
-	log.Fatal(http.ListenAndServe(*addrFlag, mux))
+	log.Fatal(http.Serve(ln, mux))
 }

@@ -23,5 +23,7 @@ deps/
 *.dSYM/
 .DS_Store
 
-# Site tool captured outputs (per-machine cache, see site/main.go)
+# Site tool captured outputs and background daemon PID/log files
 .site-cache/
+site/.site.pid
+site/.site.log
