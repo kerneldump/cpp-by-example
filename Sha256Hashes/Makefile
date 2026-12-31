@@ -43,7 +43,7 @@ all: $(TARGET)
 
 $(DEP_DIR)/$(DEP_NAME)/sha256.c $(DEP_DIR)/$(DEP_NAME)/sha256.h:
 	@mkdir -p $(DEP_DIR)/$(DEP_NAME)
-	curl -sL --fail -o $@ $(DEP_BASE)/$(notdir $@)
+	@test -f '$@' || curl -sL --fail -o $@ $(DEP_BASE)/$(notdir $@)
 
 deps: $(DEP_DIR)/$(DEP_NAME)/sha256.c $(DEP_DIR)/$(DEP_NAME)/sha256.h
 
@@ -56,7 +56,11 @@ $(TARGET): $(SRC) $(DEP_OBJ)
 	$(CXX) $(CXXFLAGS) $(DEP_INC) -o $@ $(SRC) $(DEP_OBJ) $(LDLIBS)
 
 # Build and execute — this is the "test" for these examples.
-run: $(TARGET)
+# Run ALWAYS rebuilds ($(MAKE) -B): this folder may be shared between
+# a Mac and a Linux box, and a stale foreign-architecture binary fails with
+# a confusing shell error, not a clean one. Build what you run.
+run:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) $(ARGS)
 
 # Alias for run, so `make test` works too.
@@ -64,6 +68,7 @@ test: run
 
 clean:
 	rm -f $(TARGET) $(DEP_OBJ)
+	rm -rf $(TARGET).dSYM
 
 clean-deps:
 	rm -rf $(DEP_DIR)

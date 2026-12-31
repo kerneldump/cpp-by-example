@@ -36,7 +36,7 @@ all: $(TARGET)
 
 $(DEP_FILE):
 	@mkdir -p $(DEP_DIR)/nlohmann
-	curl -sL --fail -o $@ $(DEP_URL)
+	@test -f '$@' || curl -sL --fail -o $@ $(DEP_URL)
 
 deps: $(DEP_FILE)
 
@@ -45,7 +45,11 @@ $(TARGET): $(SRC) $(DEP_FILE)
 
 # Build and execute — this is the "test" for these examples.
 # Pass command-line arguments with ARGS, e.g. make run ARGS="foo bar"
-run: $(TARGET)
+# Run ALWAYS rebuilds ($(MAKE) -B): this folder may be shared between
+# a Mac and a Linux box, and a stale foreign-architecture binary fails with
+# a confusing shell error, not a clean one. Build what you run.
+run:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) $(ARGS)
 
 # Alias for run, so `make test` works too.
@@ -53,6 +57,7 @@ test: run
 
 clean:
 	rm -f $(TARGET)
+	rm -rf $(TARGET).dSYM
 
 clean-deps:
 	rm -rf $(DEP_DIR)

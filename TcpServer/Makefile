@@ -30,14 +30,20 @@ $(TARGET): $(SRC)
 
 # Build and execute — this is the "test" for these examples.
 # Pass command-line arguments with ARGS, e.g. make run ARGS="foo bar"
-run: $(TARGET)
+# Run ALWAYS rebuilds ($(MAKE) -B): this folder may be shared between
+# a Mac and a Linux box, and a stale foreign-architecture binary fails with
+# a confusing shell error, not a clean one. Build what you run.
+run:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) $(ARGS)
 
 # The server runs forever, so `make test` drives the built-in --selftest:
 # an in-process client connects, sends "hello\n", and asserts the reply
 # is "ACK: HELLO\n" (same pattern as HttpServer's self-test).
-test: $(TARGET)
+test:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) --selftest
 
 clean:
 	rm -f $(TARGET)
+	rm -rf $(TARGET).dSYM

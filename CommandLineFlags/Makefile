@@ -37,7 +37,7 @@ all: $(TARGET)
 
 $(DEP_DIR)/$(DEP_NAME):
 	@mkdir -p $(DEP_DIR)
-	git clone -q --depth 1 --branch $(DEP_TAG) $(DEP_URL) $@
+	@test -d '$@' || git clone -q --depth 1 --branch $(DEP_TAG) $(DEP_URL) $@
 
 deps: $(DEP_DIR)/$(DEP_NAME)
 
@@ -46,16 +46,22 @@ $(TARGET): $(SRC) $(DEP_DIR)/$(DEP_NAME)
 
 # Build and execute — this is the "test" for these examples.
 # Pass command-line arguments with ARGS, e.g. make run ARGS="foo bar"
-run: $(TARGET)
+# Run ALWAYS rebuilds ($(MAKE) -B): this folder may be shared between
+# a Mac and a Linux box, and a stale foreign-architecture binary fails with
+# a confusing shell error, not a clean one. Build what you run.
+run:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) $(ARGS)
 
 # For this CLI topic, `make test` runs the go-by-example demo invocation
 # (bare `make run` prints the default values).
-test: $(TARGET)
+test:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) --word hello --bool --numb 13 765 emails
 
 clean:
 	rm -f $(TARGET)
+	rm -rf $(TARGET).dSYM
 
 clean-deps:
 	rm -rf $(DEP_DIR)

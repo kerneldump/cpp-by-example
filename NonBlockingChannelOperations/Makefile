@@ -30,15 +30,21 @@ $(TARGET): $(SRC)
 
 # Build and execute — this is the "test" for these examples.
 # Pass command-line arguments with ARGS, e.g. make run ARGS="foo bar"
-run: $(TARGET)
+# Run ALWAYS rebuilds ($(MAKE) -B): this folder may be shared between
+# a Mac and a Linux box, and a stale foreign-architecture binary fails with
+# a confusing shell error, not a clean one. Build what you run.
+run:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) $(ARGS)
 
 # make test = the printed demo PLUS the threaded rendezvous self-check
 # (blocking send/receive — what single-threaded main() never exercised;
 # the deadlock the old Channel had was invisible to the demo output).
-test: $(TARGET)
+test:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET)
 	./$(TARGET) --rendezvous-check
 
 clean:
 	rm -f $(TARGET)
+	rm -rf $(TARGET).dSYM

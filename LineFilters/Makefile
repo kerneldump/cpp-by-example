@@ -30,14 +30,20 @@ $(TARGET): $(SRC)
 
 # Build and execute — this is the "test" for these examples.
 # Pass command-line arguments with ARGS, e.g. make run ARGS="foo bar"
-run: $(TARGET)
+# Run ALWAYS rebuilds ($(MAKE) -B): this folder may be shared between
+# a Mac and a Linux box, and a stale foreign-architecture binary fails with
+# a confusing shell error, not a clean one. Build what you run.
+run:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) $(ARGS)
 
 # test: pipe sample lines through the filter (stdin is the point of
 # this example — `make test` exercises the real path). `make run`
 # reads YOUR stdin, like the Go page's terminal session.
-test: $(TARGET)
+test:
+	@$(MAKE) --no-print-directory -B all
 	printf 'hello\nGo programmers\n' | ./$(TARGET)
 
 clean:
 	rm -f $(TARGET)
+	rm -rf $(TARGET).dSYM

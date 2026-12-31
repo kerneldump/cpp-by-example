@@ -30,7 +30,11 @@ $(TARGET): $(SRC)
 
 # Stage the Go page's sample file (echo hello/go > /tmp/dat) as ./dat
 # next to the binary for both `make run` and `make test`, then clean up.
-run: $(TARGET)
+# Run ALWAYS rebuilds ($(MAKE) -B): this folder may be shared between
+# a Mac and a Linux box, and a stale foreign-architecture binary fails with
+# a confusing shell error, not a clean one. Build what you run.
+run:
+	@$(MAKE) --no-print-directory -B all
 	@printf 'hello\ngo\n' > dat
 	./$(TARGET) $(ARGS); rc=$$?; rm -f dat; exit $$rc
 
@@ -39,3 +43,4 @@ test: run
 
 clean:
 	rm -f $(TARGET) dat
+	rm -rf $(TARGET).dSYM

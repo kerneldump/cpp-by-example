@@ -30,13 +30,19 @@ $(TARGET): $(SRC)
 
 # Build and execute — this is the "test" for these examples.
 # Pass command-line arguments with ARGS, e.g. make run ARGS="foo bar"
-run: $(TARGET)
+# Run ALWAYS rebuilds ($(MAKE) -B): this folder may be shared between
+# a Mac and a Linux box, and a stale foreign-architecture binary fails with
+# a confusing shell error, not a clean one. Build what you run.
+run:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) $(ARGS)
 
 # `make test` simulates the user's Ctrl-C (raise(SIGINT) after 100ms);
 # `make run` waits for a REAL signal, like the Go page instructs.
-test: $(TARGET)
+test:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) --selftest
 
 clean:
 	rm -f $(TARGET)
+	rm -rf $(TARGET).dSYM

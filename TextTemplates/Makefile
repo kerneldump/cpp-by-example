@@ -36,24 +36,29 @@ all: $(TARGET)
 
 $(DEP_JSON):
 	@mkdir -p $(DEP_DIR)/nlohmann
-	curl -sL --fail -o $@ $(JSON_URL)
+	@test -f '$@' || curl -sL --fail -o $@ $(JSON_URL)
 
 $(DEP_INJA): $(DEP_JSON)
 	@mkdir -p $(DEP_DIR)/inja
-	curl -sL --fail -o $@ $(INJA_URL)
+	@test -f '$@' || curl -sL --fail -o $@ $(INJA_URL)
 
 deps: $(DEP_INJA)
 
 $(TARGET): $(SRC) $(DEP_INJA)
 	$(CXX) $(CXXFLAGS) $(DEP_INC) -o $@ $< $(LDLIBS)
 
-run: $(TARGET)
+# Run ALWAYS rebuilds ($(MAKE) -B): this folder may be shared between
+# a Mac and a Linux box, and a stale foreign-architecture binary fails with
+# a confusing shell error, not a clean one. Build what you run.
+run:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) $(ARGS)
 
 test: run
 
 clean:
 	rm -f $(TARGET)
+	rm -rf $(TARGET).dSYM
 
 clean-deps:
 	rm -rf $(DEP_DIR)
