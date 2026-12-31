@@ -52,7 +52,7 @@ endef
 
 all: build
 
-# build/start ALWAYS rebuild ($(MAKE) -B): this folder may be shared
+# build/start/run ALWAYS rebuild ($(MAKE) -B): this folder may be shared
 # between a Mac and a Linux box, and a stale foreign-architecture site
 # binary fails with a confusing shell error, not a clean one.
 build:
@@ -62,12 +62,12 @@ $(TARGET): $(SRCS)
 	$(GO) build -o $(TARGET) .
 
 start:
-	@$(MAKE) --no-print-directory -B $(TARGET)
 	@$(RESOLVE_URL); \
 	if $(IS_RUNNING); then \
 		echo "site already running (pid $$pid) -> $$url"; \
 		exit 0; \
 	fi; \
+	$(MAKE) --no-print-directory -B $(TARGET) || exit $$?; \
 	rm -f "$(PID_FILE)"; \
 	nohup ./$(TARGET) -src "$(SRC_DIR)" -addr "$(ADDR)" $(FLAGS) </dev/null >"$(LOG_FILE)" 2>&1 & \
 	pid=$$!; \
@@ -152,11 +152,12 @@ logs:
 		echo "no log file ($(LOG_FILE))"; \
 	fi
 
-run: $(TARGET)
+run:
 	@if $(IS_RUNNING); then \
 		echo "site is already running in background (pid $$pid); run 'make stop' first" >&2; \
 		exit 1; \
 	fi
+	@$(MAKE) --no-print-directory -B $(TARGET)
 	./$(TARGET) -src "$(SRC_DIR)" -addr "$(ADDR)" $(FLAGS)
 
 test:
