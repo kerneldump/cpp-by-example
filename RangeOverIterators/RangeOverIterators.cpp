@@ -1,60 +1,46 @@
-// RANGE OVER ITERATORS — the gobyexample "Range Over Iterators" page:
-// a linked List[T] exposing All() iter.Seq[T] (the yield/stop protocol).
-
-// Go's iter.Seq[T] = func(yield func(T) bool) — a PUSH iterator: the
-// sequence drives, hands you values, and you return false to stop.
-// C++ had the MIRROR IMAGE since 1994: the PULL iterator (you drive with
-// ++, the sequence just sits there). This topic ports BOTH shapes —
-// because C++17 has no coroutines, the push shape is hand-rolled and the
-// pull shape is the stdlib original. (C++20 coroutines + C++23
-// std::generator make the push version one-line — the future port.)
+// Go 1.23 introduced push-based iterators (`iter.Seq[T]`, a function taking
+// `yield func(T) bool`), whereas C++ range-based `for` loops use pull-based
+// `begin()` / `end()` iterators (C++23 adds coroutine-based `std::generator`
+// for push-style sequences). This `List<T>` implements both styles.
 #include <cstddef>
 #include <iostream>
 #include <iterator>
 #include <memory>
 
-// Go:   type List[T any] struct { head, tail *element[T] }
-//       type element[T] struct { next *element[T]; val T }
 template <typename T>
 class List {
     struct element {
-        std::unique_ptr<element> next;           // Go's *element[T] without
-        T val;                                   //   the manual free
+        std::unique_ptr<element> next;
+        T val;
         explicit element(T v) : val(std::move(v)) {}
     };
     std::unique_ptr<element> head;
-    element* tail = nullptr;                     // raw "view" pointer (non-
-                                                 //   owning) — C++'s answer
-public:                                          //   to "two owners?"
-    // Go:   func (lst *List[T]) Push(v T) { ... }
+    element* tail = nullptr;
+
+public:
+    // Each node is uniquely owned by its predecessor (`head` owns the first),
+    // while `tail` holds a non-owning raw pointer for `O(1)` appends.
     void push(T v) {
         auto e = std::make_unique<element>(std::move(v));
-        if (tail) {                              // Go: lst.tail.next = &element{v}
-            element* raw = e.get();              // take the raw view FIRST,
-            tail->next = std::move(e);           // then hand ownership over
-            tail = raw;                          // (unique_ptr::get = the
-        } else {                                 //   Go pointer you wanted)
+        if (tail) {
+            element* raw = e.get();
+            tail->next = std::move(e);
+            tail = raw;
+        } else {
             head = std::move(e);
             tail = head.get();
         }
     }
 
-    // Go:   func (lst *List[T]) All() iter.Seq[T] {
-    //           return func(yield func(T) bool) {
-    //               for e := lst.head; e != nil; e = e.next {
-    //                   if !yield(e.val) { return } } } }
-    // THE port — signature-for-signature this IS iter.Seq: a callable
-    // taking "yield: T -> bool", false = early stop. Push iterators in
-    // C++ are exactly this pattern (range-v3 calls it for_each).
+    // Push iterator (`iter.Seq[T]`): passes each element to `yield` and stops
+    // early when `yield` returns `false`.
     template <typename F>
-    void forEach(F yield) const {                 // iter.Seq<T> analogue
+    void forEach(F yield) const {
         for (const element* e = head.get(); e; e = e->next.get())
-            if (!yield(e->val)) return;           //   if !yield(...) return
+            if (!yield(e->val)) return;
     }
 
-    // The PULL side — std::iterator since C++98: begin/end, ++, *.
-    // for (auto x : list) in Go 1.23 would need iter.Seq; in C++11 it
-    // needs begin()/end(), which is what this is:
+    // Standard C++ forward iterator enabling `for (const auto& x : lst)`.
     class iterator {
     public:
         using iterator_category = std::forward_iterator_tag;
@@ -78,33 +64,25 @@ public:                                          //   to "two owners?"
 };
 
 int main() {
-    List<int> lst;                                 // var lst List[int]
-    for (int v : {1, 2, 3}) lst.push(v);           // lst.Push(1) x3
+    List<int> lst;
+    for (int v : {1, 2, 3}) lst.push(v);
 
-    // Go:   for v := range lst.All() { sum += v }   (via the seq)
+    // Traverse every element via `forEach` by returning `true` from `yield`.
     int sum = 0;
-    lst.forEach([&sum](int v) { sum += v; return true; });   // yield protocol:
-    std::cout << "sum: " << sum << std::endl;                // true = keep going
-                                                             // (Go's yield too)
-    // Go:   for v := range lst.All() { if v == 2 { break } } — EARLY STOP:
+    lst.forEach([&sum](int v) { sum += v; return true; });
+    std::cout << "sum: " << sum << std::endl;
+
+    // Returning `false` stops iteration early, matching `break` in a Go range
+    // over `iter.Seq`.
     int first2 = 0;
     lst.forEach([&first2](int v) {
-        if (v == 2) { first2 = v; return false; }  // break == return false
+        if (v == 2) { first2 = v; return false; }
         return true;
     });
     std::cout << "found: " << first2 << std::endl;
 
-    // And now that begin/end exist, the PULL version — for-range on a
-    // custom C++ type, the original 1994 "iterator protocol":
+    // Pull-based range-`for` over `begin()` and `end()`.
     int sum2 = 0;
-    for (int v : lst) sum2 += v;                   // for v := range lst (C++)
+    for (int v : lst) sum2 += v;
     std::cout << "sum (pull): " << sum2 << std::endl;
-
-    // Why two protocols? Pull iterators let the CONSUMER pause ("take
-    // my next value when I'm ready"); push iterators let the PRODUCER
-    // control layout (trees, generators, async streams). Go picked push
-    // (iter.Seq) in 1.23 because generators can't be pull iterators
-    // without coroutines. C++'s ranges library (C++20) has both:
-    // views (pull) AND the std::generator (C++23, push == iter.Seq).
-    // The convergence is total — Go's All() body IS a generator body.
 }

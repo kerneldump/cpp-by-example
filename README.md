@@ -6,9 +6,8 @@ topic, each with a single source file and its own Makefile. No build
 system, no package manager — plain `make` and one compiler.
 
 The examples are written for **experienced Go programmers learning C++**.
-Every file is commented by analogy to its Go equivalent (`std::cout` ≈
-`fmt.Println`, `std::atomic` ≈ `sync/atomic`, `lock_guard` ≈
-`defer mu.Unlock()`), and the comments call out the places where the two
+Each file is commented with conventional C++ doc-comments — terse prose
+that says what the code does — and they call out the places where the two
 languages' philosophies genuinely diverge: GC vs ownership, error values
 vs exceptions, goroutines vs OS threads, struct tags vs hand-written
 marshalling, and the many things Go's standard library does that C++'s
@@ -242,7 +241,8 @@ headers are exempt from `-Werror` while project code stays strict.
    topics; add a `deps` target for library topics (see AtomicCounters,
    Base64Encoding, and Json for the three Makefile variants).
 2. Follow the comment style: a leading block saying what the example
-   does (like gobyexample's prose), then per-construct Go analogies.
+   does, then terse prose comments beside the code — name the Go
+   counterpart or the divergence only where it matters to the reader.
 3. Verify: `make clean && make && make test` must pass with
    `-Wall -Wextra -Werror`, and output should match the corresponding
    gobyexample page.

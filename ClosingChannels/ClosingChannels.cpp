@@ -1,24 +1,24 @@
-// This example shows closing a channel to signal "no more values",
-// and draining it in a loop — the gobyexample "Closing Channels" page
-// (the `for i := range jobs` half of it).
-
+// Closing a channel signals that no more values will be sent, letting a
+// receiving loop drain the buffered values and then end.
 #include <condition_variable>
 #include <iostream>
 #include <mutex>
 #include <optional>
 #include <queue>
 
-// Standalone Channel<T>; the optional from receive() is what makes
-// Go's `v, ok := <-ch` and range-over-channel expressible.
+// The same `Channel<T>` as the other channel topics; the `std::optional`
+// from `receive()` is what makes Go's `v, ok := <-ch` and range-over-channel
+// expressible.
 template <typename T>
 class Channel {
-public:
+  public:
     explicit Channel(std::size_t capacity = 1) : capacity_(capacity ? capacity : 1) {}
 
+    // Sending on a closed channel drops the value silently; Go panics.
     void send(T value) {
         std::unique_lock<std::mutex> lk(mutex_);
         notFull_.wait(lk, [&] { return closed_ || queue_.size() < capacity_; });
-        if (closed_) return;   // Go panics; we drop (documented difference)
+        if (closed_) return;
         queue_.push(std::move(value));
         notEmpty_.notify_one();
     }
@@ -26,24 +26,23 @@ public:
     std::optional<T> receive() {
         std::unique_lock<std::mutex> lk(mutex_);
         notEmpty_.wait(lk, [&] { return closed_ || !queue_.empty(); });
-        if (queue_.empty()) return std::nullopt;  // THE "ok == false" case
+        if (queue_.empty()) return std::nullopt;
         T value = std::move(queue_.front());
         queue_.pop();
         notFull_.notify_one();
         return value;
     }
 
+    // Close means "no more sends", not "throw away what is queued":
+    // buffered values stay receivable until drained, as in Go.
     void close() {
         std::lock_guard<std::mutex> lk(mutex_);
-        closed_ = true;              // buffered values stay RECEIVABLE —
-                                     // close means "no more sends", not
-                                     // "throw away what's queued" (same
-                                     // rule as Go)
+        closed_ = true;
         notEmpty_.notify_all();
         notFull_.notify_all();
     }
 
-private:
+  private:
     std::queue<T> queue_;
     std::size_t capacity_;
     bool closed_ = false;
@@ -52,23 +51,22 @@ private:
 };
 
 int main() {
-    // Go:   jobs := make(chan int, 5);  ... fill ... ; close(jobs)
     Channel<int> jobs(5);
     jobs.send(1);
     jobs.send(2);
     jobs.send(3);
-    jobs.close();  // close BEFORE any receive: the values still drain
 
-    // Go:   for j := range jobs { fmt.Println("job", j) }
-    // range over a channel ends when it is closed AND drained. Our
-    // version: loop on receive(), stop at nullopt. Same exit condition.
-    for (std::optional<int> job; (job = jobs.receive()); ) {
+    // Close before any receive; the queued values still drain.
+    jobs.close();
+
+    // A range over a Go channel ends when the channel is closed and drained;
+    // looping on `receive()` until it returns `nullopt` has the same exit
+    // condition, once for each buffered value.
+    for (std::optional<int> job; (job = jobs.receive());) {
         std::cout << "job " << *job << std::endl;
     }
-    // prints:  job 1 / job 2 / job 3
 
-    // After the drain, receive() keeps returning nullopt — a closed,
-    // empty channel in Go instantly returns the zero value with ok=false;
-    // ours says "no value" (nullopt) instead of handing back a zero.
+    // After the drain, `receive()` keeps returning `nullopt`: the optional
+    // says "no value" instead of handing back a zero value like Go does.
     std::cout << "channel closed and drained" << std::endl;
 }

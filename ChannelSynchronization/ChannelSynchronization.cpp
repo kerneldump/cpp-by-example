@@ -1,7 +1,5 @@
-// This example uses a channel to synchronize two goroutines: the
-// main goroutine waits for a worker to finish by receiving from a
-// "done" channel — the gobyexample "Channel Synchronization" page.
-
+// A channel can synchronize two threads: the main thread waits for a
+// worker to finish by receiving from a `done` channel.
 #include <condition_variable>
 #include <functional>
 #include <iostream>
@@ -10,10 +8,11 @@
 #include <queue>
 #include <thread>
 
-// Standalone Channel<T> (see README.md convention).
+// The same `Channel<T>` as the other channel topics; each topic stays
+// self-contained on purpose.
 template <typename T>
 class Channel {
-public:
+  public:
     explicit Channel(std::size_t capacity = 1) : capacity_(capacity ? capacity : 1) {}
 
     void send(T value) {
@@ -41,7 +40,7 @@ public:
         notFull_.notify_all();
     }
 
-private:
+  private:
     std::queue<T> queue_;
     std::size_t capacity_;
     bool closed_ = false;
@@ -49,32 +48,24 @@ private:
     std::condition_variable notEmpty_, notFull_;
 };
 
+// The completion value is irrelevant — a single receive returning is the
+// signal, as with Go's `chan bool` or `chan struct{}`.
 void worker(Channel<int>& done) {
     std::cout << "working" << std::endl;
-    // Go:   done <- 1  — a value sent on a channel as a COMPLETION SIGNAL.
-    // (Go often uses chan bool / struct{}; any type works, the value
-    // doesn't matter — the receive returning is the point.)
     done.send(1);
 }
 
 int main() {
-    // Go:   done := make(chan bool)
     Channel<int> done;
 
-    // Go:   go worker(done)
-    // `std::thread` copies arguments by default, so `std::ref` is required
-    // when passing a channel by reference.
+    // `std::thread` copies its arguments by default, so the channel must be
+    // passed with `std::ref` to be shared.
     std::thread t(worker, std::ref(done));
 
-    // Go:   <-done  — main blocks here until worker sends.
-    // Without this, main exits while the worker still runs — and Go
-    // does the SAME, quietly: no "fatal error: all goroutines are
-    // asleep - deadlock!" (that message is for goroutines parked on
-    // EACH OTHER; a main that simply returns kills everyone and prints
-    // nothing extra). C++ is louder: destroying a JOINABLE thread
-    // aborts the process (std::terminate) — the runtime refuses to let
-    // you leak a thread the way Go lets you leak a goroutine.
+    // Without this receive, `main` would exit while the worker still runs.
+    // Go does the same quietly; C++ is louder: destroying a joinable
+    // `std::thread` calls `std::terminate`, so the join below is mandatory.
     done.receive();
 
-    t.join();  // must join before t goes out of scope (see note above)
+    t.join();
 }

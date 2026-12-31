@@ -1,6 +1,5 @@
-// Here we implement a worker pool using threads and bounded channels,
-// mirroring Go by Example's "Worker Pools" page: 3 workers pull from a
-// `jobs` channel, sleep one second per task, and push results onto `results`.
+// A worker pool: 3 worker threads pull jobs from a bounded `jobs` channel,
+// sleep one second per task, and push results onto a `results` channel.
 #include <chrono>
 #include <condition_variable>
 #include <deque>

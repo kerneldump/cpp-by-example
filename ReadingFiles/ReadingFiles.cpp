@@ -1,62 +1,48 @@
-// READING FILES — the gobyexample "Reading Files" page: os.ReadFile,
-// os.Open + chunked Read, Seek, bufio Peek. Manual setup from the Go
-// page (echo hello/go > /tmp/dat) is folded into `make test`.
-
-// The C++ answer is <fstream> (stdlib — this one the stdlib HAS):
-// ifstream is os.File, read/seekg are Read/Seek. What's missing is
-// the sugar (there is NO std::filesystem::read_file — not in C++23,
-// not in C++26) and check(err)'s panic helper.
+// File reading in C++ uses `std::ifstream` from `<fstream>`, which closes its
+// file descriptor automatically via RAII when it leaves scope.
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 
-// Go:   func check(e error) { if e != nil { panic(e) } }
-// The gobyexample house style — every file example has this helper.
-// C++ port: exceptions carry errors to main (see CustomErrors).
 void check(bool ok, const std::string& what) {
-    if (!ok) throw std::runtime_error(what);   // panic(e)
+    if (!ok) throw std::runtime_error(what);
 }
 
 int main() {
-    // Go:   path := filepath.Join(os.TempDir(), "dat")
-    std::string path = "dat";        // `make run` / `make test` stages it next to us
+    std::string path = "dat";
 
-    // Go:   dat, err := os.ReadFile(path); fmt.Print(string(dat))
-    // (No std::filesystem::read_file exists — C++23 did NOT add one,
-    //  nor will C++26; the istreambuf_iterator slurp IS the portable
-    //  os.ReadFile, and it's the idiom everyone memorizes.)
+    // C++ has no single-call `os.ReadFile` helper; constructing a `std::string`
+    // from `std::istreambuf_iterator<char>` slurps the entire file into memory.
     {
         std::ifstream f(path);
-        check(static_cast<bool>(f), "open " + path);     // check(err)
+        check(static_cast<bool>(f), "open " + path);
         std::string dat((std::istreambuf_iterator<char>(f)),
                          std::istreambuf_iterator<char>());
-        std::cout << dat;                                // fmt.Print(string(dat))
+        std::cout << dat;
     }
 
-    // Go:   f, err := os.Open(path); b1 := make([]byte, 5)
-    //       n1, err := f.Read(b1); fmt.Printf("%d bytes: %s\n", n1, ...)
+    // Read up to 5 bytes from the start of the file and inspect `gcount()` for
+    // the number of bytes actually read.
     std::ifstream f(path);
     check(static_cast<bool>(f), "open " + path);
     {
-        char b1[6] = {0};                              // []byte{cap 5}
-        f.read(b1, 5);                                 // f.Read(b1)
-        auto n1 = f.gcount();                          // n1 (bytes actually read)
-        std::cout << n1 << " bytes: " << b1 << std::endl;   // "5 bytes: hello"
+        char b1[6] = {0};
+        f.read(b1, 5);
+        auto n1 = f.gcount();
+        std::cout << n1 << " bytes: " << b1 << std::endl;
     }
 
-    // Go:   o2, _ := f.Seek(6, io.SeekStart)  → absolute seek:
-    f.seekg(6, std::ios::beg);                         // io.SeekStart
+    // `seekg` repositions the input cursor (`io.SeekStart` -> `std::ios::beg`).
+    f.seekg(6, std::ios::beg);
     {
         char b2[3] = {0};
         f.read(b2, 2);
         std::cout << f.gcount() << " bytes @ 6: " << b2 << std::endl;
     }
 
-    // Go:   r4 := bufio.NewReader(f); b4, _ := r4.Peek(5)
-    // `Peek` reads without advancing the stream. `ifstream` has no internal
-    // peek buffer, so we save the cursor with `tellg()`, read, and restore it
-    // with `seekg()`.
+    // Save `tellg()` and restore with `seekg()` to peek ahead multiple bytes
+    // without advancing the stream position (analogous to `bufio.Reader.Peek`).
     f.seekg(0, std::ios::beg);
     {
         char b4[6] = {0};
@@ -65,11 +51,4 @@ int main() {
         std::cout << f.gcount() << " bytes: " << b4 << std::endl;
         f.seekg(pos);
     }
-    // f.Close() — there is no Close to call: f's destructor closes it
-    // (RAII; Go's forgotten Close leaks the fd, C++ cannot forget).
-
-    // The error model contrast, one last time: every os call returns
-    // (n, err) — here f.read() sets a failbit you test with f.good();
-    // gcount() is Go's n. The code reads like Go's with the err
-    // arguments deleted — because C++ moved them into the stream.
 }

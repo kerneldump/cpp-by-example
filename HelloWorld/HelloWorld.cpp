@@ -1,27 +1,13 @@
-// This "hello world" program is the classic first example in most
-// programming books. Print a message and exit.
+// Our first program prints the classic "hello world" message.
 
-// `#include` is roughly Go's `import`, but it's textual: the compiler
-// pastes the contents of the named file in here before compiling.
-// <iostream> declares the standard input/output stream objects
-// (std::cout, std::cin, ...). Think of it as importing "fmt".
+// `#include <iostream>` brings in standard stream I/O (`std::cout`, `std::cin`),
+// playing a similar role to `import "fmt"` in Go.
 #include <iostream>
 
-// Every C++ program starts executing at main(). Unlike Go's main(),
-// it returns an int: 0 means success, non-zero means failure
-// (like os.Exit's argument, but returned instead of called).
-// Reaching the end of main() implicitly returns 0, so we can omit
-// `return 0;` — same "falling off the end is fine" feeling as Go.
+// Execution starts in `main()`. Reaching the closing brace implicitly returns
+// exit status `0` (non-zero returns behave like `os.Exit(code)`).
 int main() {
-
-    // std::cout is the standard output stream — Go's os.Stdout, but
-    // you "push" data into it with the << operator (stream insertion)
-    // instead of calling a function. This line is Go's:
-    //     fmt.Println("hello world")
-    //
-    // std::endl flushes the buffer and writes a newline, like Println's
-    // trailing \n. (A plain "\n" also works and skips the flush.)
+    // `std::cout << ... << std::endl` writes to stdout and flushes a trailing
+    // newline, analogous to `fmt.Println("hello world")`.
     std::cout << "hello world" << std::endl;
-
-    // No explicit return needed: falling off the end of main() returns 0.
 }

@@ -1,76 +1,51 @@
-// This example walks DIRECTORIES: create temp dirs/files, write, read,
-// stat, list, remove — the gobyexample "Directories" page (os.MkdirTemp,
-// os.CreateTemp, os.ReadFile...).
-
-// Good news story: most of Go's os.* file helpers landed in the C++
-// stdlib in C++17 as <filesystem>. The last mile (real temp files) is
-// still POSIX — noted below.
-#include <cstdio>          // std::tmpnam's honest alternative is mkdtemp (POSIX)
-#include <filesystem>      // the C++17 answer to Go's os + path/filepath
+// C++17 `<filesystem>` covers most directory operations from Go's `os` package
+// (`directory_iterator`, `file_size`, `remove_all`), paired with POSIX
+// `mkdtemp` (`<unistd.h>`) for unique temporary directories.
+#include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
-// POSIX `mkdtemp` lives in `<unistd.h>` (Linux libstdc++ often pulls it in
-// transitively, whereas macOS libc++ requires the explicit include).
 #include <unistd.h>
 
 namespace fs = std::filesystem;
 
 int main() {
-    // Go:   base, _ := os.MkdirTemp("", "dir")
-    // `std::filesystem` has no temp-directory creator; POSIX `mkdtemp`
-    // mutates the `XXXXXX` template in place and returns `nullptr` on error.
+    // `mkdtemp` replaces `XXXXXX` in place and returns `nullptr` on failure.
     char tmpl[] = "/tmp/dir-XXXXXX";
     const char* base = ::mkdtemp(tmpl);
     if (!base) { std::perror("mkdtemp"); return 1; }
     std::cout << "created temp dir: " << base << std::endl;
 
-    // Go:   file, _ := os.CreateTemp(base, "file")
-    // No stdlib temp-file creator either; deterministic name inside the
-    // unique dir is the portable workaround (X is POSIX, like mkdtemp):
     fs::path tempFile = fs::path(base) / "file-1";
-    { std::ofstream(tempFile) << "hello"; }     // Go: f.WriteString("hello")
+    { std::ofstream(tempFile) << "hello"; }
     std::cout << "created temp file: " << tempFile.string() << std::endl;
 
-    // Go:   os.WriteFile(path, []byte("hello world"), 0666)
     { std::ofstream out{fs::path(base) / "test.txt"}; out << "hello world"; }
-    // (std::filesystem can CREATE, but "write bytes" is <fstream> —
-    // Go's one-liner os.WriteFile is still three lines in stdlib C++.)
 
-    // Go:   data, _ := os.ReadFile(path)
-    // Standard C++ has no single-call `read_file`; constructing a
-    // `std::string` from `istreambuf_iterator` reads the entire stream.
+    // Read a whole file into `std::string` via `istreambuf_iterator`.
     std::ifstream r{fs::path(base) / "test.txt"};
     std::string contents((std::istreambuf_iterator<char>(r)),
                           std::istreambuf_iterator<char>());
     std::cout << "read: " << contents << std::endl;
 
-    // Go:   info, _ := os.Stat(path); info.Size() / info.IsDir()
+    // Passing `std::error_code` selects the non-throwing `<filesystem>`
+    // overloads, matching Go's `(info, err)` style.
     std::error_code ec;
     auto size = fs::file_size(fs::path(base) / "test.txt", ec);
-    // v1 passed ec and then IGNORED it — checking it is the whole point
-    // of the overload (Go's `if err != nil`), and the next line called
-    // the THROWING is_directory with no ec at all: one error style per
-    // statement, pick one and finish the job.
     if (ec) { std::cerr << "stat: " << ec.message() << "\n"; return 1; }
     bool isDir = fs::is_directory(fs::path(base) / "test.txt", ec);
     std::cout << std::boolalpha
               << "size: " << size << " bytes, is dir: " << isDir << std::endl;
-    // NOTE the error_code argument: without it, fs throws on missing
-    // files; with it, you get Go's (value, err) tuple style.
 
-    // Go:   entries, _ := os.ReadDir(base) — range over names
+    // Iterate directory entries (`os.ReadDir`).
     for (const auto& entry : fs::directory_iterator(base))
         std::cout << "  " << entry.path().filename().string()
                   << (entry.is_directory() ? "/" : "") << std::endl;
 
-    // Go:   os.Remove(file); os.RemoveAll(base)
-    fs::remove(tempFile);                       // Remove: one entry
-    fs::remove_all(base);                       // RemoveAll: recursive
+    // Remove a single entry (`os.Remove`) and a directory tree (`os.RemoveAll`).
+    fs::remove(tempFile);
+    fs::remove_all(base);
     std::cout << "removed " << base << ", exists: "
               << fs::exists(base) << std::endl;
-
-    // C++ also has the ancient C pair tmpnam/tmpfile (cstdio) — tmpnam
-    // is unsafe (race: name→create gap); mkdtemp/mkstemp are the
-    // correct POSIX pair Go's helpers wrap. Same reason Go wraps them.
 }
