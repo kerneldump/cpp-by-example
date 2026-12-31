@@ -71,11 +71,19 @@ div.example {
   margin-right: auto;
   margin-bottom: 120px;
 }
-div.example table {
-  width: 100%;
-  table-layout: fixed;
+.topic-grid {
+  display: grid;
+  grid-template-columns: 420px minmax(0, 1fr);
+  column-gap: 20px;
+  align-items: start;
   margin-top: 15px;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
+}
+@media (max-width: 960px) {
+  .topic-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+  }
 }
 p.next {
   margin-bottom: 20px;
@@ -101,31 +109,22 @@ table td {
   border: 0;
   outline: 0;
 }
-td.docs {
-  width: 420px;
-  max-width: 420px;
-  min-width: 420px;
+.docs {
   min-height: 5px;
   box-sizing: border-box;
-  padding-right: 20px;
-  vertical-align: top;
   text-align: left;
 }
-td.docs p {
+.docs p {
   padding-top: 5px;
   padding-bottom: 12px;
 }
-td.code {
-  width: 740px;
-  box-sizing: border-box;
-  padding-top: 5px;
-  padding-right: 5px;
-  padding-left: 5px;
-  padding-bottom: 5px;
-  vertical-align: top;
+.code-col {
+  min-width: 0;
 }
-td.code.leading {
-  padding-bottom: 11px;
+.code {
+  box-sizing: border-box;
+  padding: 5px;
+  border-radius: 3px;
 }
 pre, code {
   font-size: 14px; line-height: 18px;
@@ -161,7 +160,7 @@ p.footer {
 p.footer a, p.footer a:visited {
   color: #808080;
 }
-td.code {
+.code {
   background: #f0f0f0;
 }
 
@@ -206,7 +205,7 @@ body .c1 { color: #808080 }  /* Comment.Single */
   p.footer a, p.footer a:visited {
     color: #898e98;
   }
-  td.code {
+  .code {
     background: #282828;
   }
 
@@ -236,37 +235,37 @@ body .c1 { color: #808080 }  /* Comment.Single */
 
 /* ---- C++ by Example additions ---- */
 
-/* code panes: chroma's <pre class="chroma"> inherits td.code's
-   background; 13px monospace fits ~90 columns inside 740px without
+/* code panes: chroma's <pre class="chroma"> inherits .code's
+   background; 13px monospace fits ~90 columns inside 720px without
    clipping or horizontal scrollbars */
-td.code pre.chroma {
+.code pre.chroma {
   font-size: 13px;
   line-height: 18px;
   padding: 6px 10px 8px 10px;
   overflow-x: auto;
   margin: 0;
 }
-td.code pre.chroma code {
+.code pre.chroma code {
   font-size: inherit;
   line-height: inherit;
 }
-td.docs p code, td.docs li code, .docs code {
+.docs p code, .docs li code {
   font-family: 'Menlo', 'Consolas', monospace; font-size: 13px;
   background: #f0f0f0; padding: 1px 4px; border-radius: 2px;
 }
-td.docs p.doc-heading {
+.docs p.doc-heading {
   font-weight: bold;
   padding-bottom: 6px;
 }
-td.docs ul, td.docs ol {
+.docs ul, .docs ol {
   padding-left: 20px;
   padding-top: 2px;
   padding-bottom: 12px;
 }
-td.docs ul { list-style: disc; }
-td.docs ol { list-style: decimal; }
-td.docs li { padding-bottom: 5px; }
-td.docs pre.doc-go, td.docs pre.doc-pre {
+.docs ul { list-style: disc; }
+.docs ol { list-style: decimal; }
+.docs li { padding-bottom: 5px; }
+.docs pre.doc-go, .docs pre.doc-pre {
   line-height: 16px;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -275,8 +274,8 @@ td.docs pre.doc-go, td.docs pre.doc-pre {
   padding: 5px 8px;
   margin: 4px 0 12px 0;
 }
-td.docs pre.doc-go { font-size: 12px; }
-td.docs pre.doc-pre { font-size: 11px; line-height: 15px; }
+.docs pre.doc-go { font-size: 12px; }
+.docs pre.doc-pre { font-size: 11px; line-height: 15px; }
 
 /* prev / index / next strip under the title */
 p.nav {
@@ -297,8 +296,8 @@ pre.output { min-height: 24px; }
 pre.output .err { color: #b00020; }
 
 @media (prefers-color-scheme: dark) {
-  td.docs p code, td.docs li code, .docs code { background: #282828; }
-  td.docs pre.doc-go, td.docs pre.doc-pre {
+  .docs p code, .docs li code { background: #282828; }
+  .docs pre.doc-go, .docs pre.doc-pre {
     background: #252525;
     border-left-color: #484848;
   }

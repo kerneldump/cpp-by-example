@@ -63,19 +63,13 @@ func cacheDir() string { return filepath.Join(*srcFlag, ".site-cache") }
 // Topic is one rendered example.
 type Topic struct {
 	Name             string // directory name, e.g. "StringsAndRunes"
-	Title            string // display name, e.g. "Strings And Runes"
-	Segments         []Segment
+	Title            string // display name, e.g. "Strings and Runes"
+	Docs             template.HTML
+	Code             template.HTML
 	Output           string
 	Interactive      bool // true when the example runs a server / signal demo
 	Prev, Next       *Topic
 	HasPrev, HasNext bool
-}
-
-// Segment is one row of the page: the prose that sits directly above a
-// run of code (left column) and that code (right column).
-type Segment struct {
-	Docs template.HTML // rendered prose: reflowed <p> paragraphs + <pre> snippets
-	Code template.HTML // chroma output; empty for docs-only segments
 }
 
 var (
@@ -192,36 +186,43 @@ func isCommentedCode(text string) bool {
 	return strings.HasSuffix(t, ";") && strings.ContainsAny(t, "()={}<>")
 }
 
-// splitSegments implements the gobyexample content model on C++:
-//
-//   - Only FULL-LINE `//` comments become prose, and prose is paired with
-//     the code that follows it, so each explanation and its code share
-//     one row.
-//   - A comment-only line directly under a code line that continues an
-//     end-of-line comment (or is commented-out code) stays in the code
-//     column instead of leaking into the prose.
-//   - Trailing comments on code lines stay in the code (chroma styles them).
-func splitSegments(src string) []Segment {
+// stripTrailingComment returns codeLine without any trailing `//` comment
+// outside string literals, trimmed of whitespace.
+func stripTrailingComment(codeLine string) string {
+	inStr := false
+	escaped := false
+	for i := 0; i < len(codeLine); i++ {
+		c := codeLine[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if c == '\\' && inStr {
+			escaped = true
+			continue
+		}
+		if c == '"' {
+			inStr = !inStr
+			continue
+		}
+		if !inStr && c == '/' && i+1 < len(codeLine) && codeLine[i+1] == '/' {
+			return strings.TrimSpace(codeLine[:i])
+		}
+	}
+	return strings.TrimSpace(codeLine)
+}
+
+// parseTopic separates a C++ example into two continuous columns:
+//   - Docs (left): all full-line `//` prose blocks in reading order;
+//   - Code (right): one compact, continuous highlighted C++ program
+//     (keeping short inline trailing comments and commented-out code).
+func parseTopic(src string) (template.HTML, template.HTML) {
 	lines := strings.Split(strings.ReplaceAll(src, "\t", "    "), "\n")
-	var segs []Segment
 	var docsBuf, codeBuf []string
 	lastCodeIndent := 0
 	lastHadTrailing := false
-	attached := false // previous line was code (or a comment attached to code)
-
-	flush := func() {
-		code := trimBlankLines(codeBuf)
-		docs := renderDocs(docsBuf)
-		if docs != "" || len(code) > 0 {
-			var s Segment
-			s.Docs = docs
-			if len(code) > 0 {
-				s.Code = highlight(strings.Join(code, "\n"))
-			}
-			segs = append(segs, s)
-		}
-		docsBuf, codeBuf = nil, nil
-	}
+	attached := false
+	sawCodeSinceDoc := false
 
 	for _, raw := range lines {
 		l := strings.TrimRight(raw, " \r")
@@ -231,8 +232,9 @@ func splitSegments(src string) []Segment {
 		case trimmed == "":
 			if len(codeBuf) > 0 {
 				codeBuf = append(codeBuf, "")
-			} else if len(docsBuf) > 0 {
-				docsBuf = append(docsBuf, "") // paragraph break
+			}
+			if len(docsBuf) > 0 && docsBuf[len(docsBuf)-1] != "" {
+				docsBuf = append(docsBuf, "")
 			}
 			attached = false
 			lastHadTrailing = false
@@ -245,11 +247,12 @@ func splitSegments(src string) []Segment {
 				lastHadTrailing = true
 				continue
 			}
-			if len(codeBuf) > 0 {
-				flush()
+			if sawCodeSinceDoc && len(docsBuf) > 0 && docsBuf[len(docsBuf)-1] != "" {
+				docsBuf = append(docsBuf, "")
 			}
+			sawCodeSinceDoc = false
 			if text == "" {
-				text = "\x00" // bare `//` line: paragraph break inside a block
+				text = "\x00"
 			}
 			docsBuf = append(docsBuf, text)
 			attached = false
@@ -259,10 +262,53 @@ func splitSegments(src string) []Segment {
 			lastCodeIndent = indent
 			lastHadTrailing = hasTrailingComment(trimmed)
 			attached = true
+			sawCodeSinceDoc = true
 		}
 	}
-	flush()
-	return segs
+
+	cleaned := cleanCodeLines(codeBuf)
+	var codeHTML template.HTML
+	if len(cleaned) > 0 {
+		codeHTML = highlight(strings.Join(cleaned, "\n"))
+	}
+	return renderDocs(docsBuf), codeHTML
+}
+
+// cleanCodeLines collapses runs of blank lines left behind when prose
+// comments are lifted out, and drops orphaned blank lines immediately
+// after `{` / `:` or immediately before `}`.
+func cleanCodeLines(lines []string) []string {
+	lines = trimBlankLines(lines)
+	var collapsed []string
+	for _, l := range lines {
+		if strings.TrimSpace(l) == "" {
+			if len(collapsed) == 0 || collapsed[len(collapsed)-1] == "" {
+				continue
+			}
+			collapsed = append(collapsed, "")
+		} else {
+			collapsed = append(collapsed, l)
+		}
+	}
+	var out []string
+	for i, l := range collapsed {
+		if l == "" {
+			if len(out) > 0 {
+				prev := stripTrailingComment(out[len(out)-1])
+				if strings.HasSuffix(prev, "{") || strings.HasSuffix(prev, ":") {
+					continue
+				}
+			}
+			if i+1 < len(collapsed) {
+				next := strings.TrimSpace(collapsed[i+1])
+				if strings.HasPrefix(next, "}") {
+					continue
+				}
+			}
+		}
+		out = append(out, l)
+	}
+	return out
 }
 
 func trimBlankLines(lines []string) []string {
@@ -418,7 +464,7 @@ func renderDocs(lines []string) template.HTML {
 		}
 		flushList()
 
-		if leadSpaces >= 2 {
+		if leadSpaces >= 2 && !(strings.HasPrefix(trimmedLine, "(") && !strings.Contains(trimmedLine, "   ")) {
 			flushPara()
 			pre = append(pre, l)
 			continue
@@ -596,7 +642,6 @@ func main() {
 			strings.Contains(topics[i].Output, "selftest") {
 			topics[i].Interactive = true
 		}
-		topics[i].Segments = nil // filled per request on a local copy (below)
 	}
 	by := map[string]*Topic{}
 	for i := range topics {
@@ -626,7 +671,7 @@ func main() {
 		stateMu.RLock()
 		view := *t // value copy: never mutate shared Topic across concurrent requests
 		stateMu.RUnlock()
-		view.Segments = splitSegments(string(src)) // re-parsed per request: edit a .cpp, reload, it's new
+		view.Docs, view.Code = parseTopic(string(src)) // re-parsed per request
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		tmpl.ExecuteTemplate(w, "topic", &view)
 	})

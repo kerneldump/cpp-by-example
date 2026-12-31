@@ -15,36 +15,34 @@
       {{if .HasNext}} &middot; <a href="/t/{{.Next.Name}}">{{.Next.Title}} &rarr;</a>{{end}}
     </p>
 
-    <table>
-      {{range .Segments}}
-      <tr>
-        <td class="docs{{if not .Docs}} empty{{end}}">
-          {{.Docs}}
-        </td>
-        <td class="code{{if not .Code}} empty{{end}} leading">
+    <div class="topic-grid">
+      <div class="docs">
+        {{.Docs}}
+      </div>
+      <div class="code-col">
+        <div class="code">
           {{.Code}}
-        </td>
-      </tr>
-      {{end}}
-    </table>
+        </div>
+      </div>
+    </div>
 
-    <table>
-      <tr>
-        <td class="docs">
-          <p>Program output &mdash; captured with <code>make -s test</code>.</p>
-          {{if .Interactive}}
-          <p>This example runs a server / signal handler; the Run button uses
-          its built-in <code>--selftest</code> mode. For the interactive
-          experience run <code>make run</code> in a terminal.</p>
-          {{end}}
-        </td>
-        <td class="code leading">
+    <div class="topic-grid output-grid">
+      <div class="docs">
+        <p>Program output &mdash; captured with <code>make -s test</code>.</p>
+        {{if .Interactive}}
+        <p>This example runs a server / signal handler; the Run button uses
+        its built-in <code>--selftest</code> mode. For the interactive
+        experience run <code>make run</code> in a terminal.</p>
+        {{end}}
+      </div>
+      <div class="code-col">
+        <div class="code">
           <pre class="chroma output" id="output"><span class="line"><span class="cl"><span class="gp">$</span> make -s test
 </span></span>{{outLines .Output}}</pre>
           <button class="run" id="runbtn" onclick="runNow()">&#9654; Run</button>
-        </td>
-      </tr>
-    </table>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script>
