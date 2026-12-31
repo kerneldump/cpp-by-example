@@ -58,9 +58,9 @@ Every topic directory supports the same small interface:
 | Command           | What it does                                            |
 |-------------------|---------------------------------------------------------|
 | `make`            | Compile the binary (alias of `make all`)                |
-| `make run`        | Build if needed, then execute; `ARGS="…"` passes argv   |
+| `make run`        | Always rebuild, then execute; `ARGS="…"` passes argv    |
 | `make test`       | Run with self-test / demo inputs (alias for `run` on most topics) |
-| `make clean`      | Remove the compiled binary                              |
+| `make clean`      | Remove the compiled binary and its macOS `.dSYM`        |
 | `make deps`       | (dependency topics) fetch third-party code into `deps/` |
 | `make clean-deps` | (dependency topics) remove `deps/`                      |
 
@@ -70,6 +70,10 @@ Key properties, kept uniform across all 85 Makefiles:
 - Portable macOS + Linux: `uname -s` picks `clang++` on Darwin, `g++`
   elsewhere; override with `make CXX=…`. No OS-specific flags, no
   Dockerfile — portability lives entirely in the Makefile.
+- `run`/`test`/`bench` **always rebuild** (`$(MAKE) -B`) before
+  executing: this folder may be shared between a Mac and a Linux box,
+  and a stale foreign-architecture binary fails with a confusing shell
+  error, not a clean one. Build what you run.
 - Topics using `std::thread` add `LDLIBS := -pthread`.
 - Third-party code is fetched into `deps/` (gitignored) at build time
   and included with `-isystem`, so vendor headers never trip `-Werror`.

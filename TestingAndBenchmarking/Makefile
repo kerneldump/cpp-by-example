@@ -44,5 +44,9 @@ clean:
 	rm -f $(TARGET)
 	rm -rf $(TARGET).dSYM
 
-bench: $(TARGET)
+# Run ALWAYS rebuilds ($(MAKE) -B): this folder may be shared between
+# a Mac and a Linux box, and a stale foreign-architecture binary fails with
+# a confusing shell error, not a clean one. Build what you run.
+bench:
+	@$(MAKE) --no-print-directory -B all
 	./$(TARGET) -bench
