@@ -180,6 +180,9 @@ func hasTrailingComment(codeLine string) bool {
 // inside a code block (e.g. `// std::cout << *dangling;  // UB`).
 func isCommentedCode(text string) bool {
 	t := strings.TrimSpace(text)
+	if strings.Contains(t, "`") {
+		return false
+	}
 	if strings.Contains(t, " //") || strings.HasPrefix(t, "//") || strings.HasPrefix(t, "^") {
 		return true
 	}
